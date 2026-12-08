@@ -10,7 +10,7 @@ internal sealed class MagixSnapshotStore(IPluginDataStorage storage, IEncryptedP
 {
     private const string CollectionName = "account";
     private const string RecordId = "current";
-    private const string SnapshotKey = "skycd.magix_snapshot";
+    private const string SnapshotKey = "skycd.magix_session";
 
     public MagixSnapshot? Read(CancellationToken cancellationToken)
     {
@@ -21,22 +21,22 @@ internal sealed class MagixSnapshotStore(IPluginDataStorage storage, IEncryptedP
             return null;
         }
 
-        var properties = protection.ApplicationData;
-        if (!properties.IsPropertyEncrypted(value) || properties.Parse(SnapshotKey, value) is not string json ||
-            ReferenceEquals(json, value))
+        if (!protection.IsPropertyEncrypted(value))
         {
             throw new MagixProtectedPropertyException(SnapshotKey);
         }
 
-        return JsonSerializer.Deserialize<MagixSnapshot>(json);
+        var plaintext = protection.Parse(SnapshotKey, value);
+        return plaintext is string json && !ReferenceEquals(json, value)
+            ? JsonSerializer.Deserialize<MagixSnapshot>(json)
+            : null;
     }
 
     public void Save(MagixSnapshot snapshot, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var properties = protection.ApplicationData;
-        var value = properties.Prepare(SnapshotKey, JsonSerializer.Serialize(snapshot));
-        if (!properties.IsPropertyEncrypted(value))
+        var value = protection.Prepare(SnapshotKey, JsonSerializer.Serialize(snapshot));
+        if (!protection.IsPropertyEncrypted(value))
         {
             throw new MagixProtectedPropertyException(SnapshotKey);
         }

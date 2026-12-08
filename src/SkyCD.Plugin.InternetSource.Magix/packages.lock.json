@@ -8,20 +8,20 @@
         "resolved": "1.10.4",
         "contentHash": "pv8cLA19oRc8UwczC1ogMeq5mTBWn8V1N12CVMfrAjykf8imNDHt82yzompriVN/Z7ededDP0Fg5ZWAtG5DB+Q=="
       },
-      "SkyCD.Plugin.Feature.WebBrowser": {
+      "Avalonia.Controls.WebView": {
         "type": "Direct",
-        "requested": "[3.0.4, )",
-        "resolved": "3.0.4",
-        "contentHash": "KiF8RTUqYaVCSmuhyaR+2BvfxYTsrUI73t4dXAusieHQcvfrcec+Aa77B8AOYNY9UfhrM/IB8UCs0Rw4SftNtg==",
+        "requested": "[12.1.2, )",
+        "resolved": "12.1.2",
+        "contentHash": "vMP8KLA0avtchWxqP/NAhU6MyTbJcExPGvkj8sW73cn7XvcCSW68XOWG6OEv/G34MAQIBlLChxbhKPJ1C6LWPw==",
         "dependencies": {
-          "Avalonia.Controls.WebView": "12.1.2"
+          "Avalonia": "12.0.0"
         }
       },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.41, 3.0.0-alpha.41]",
         "resolved": "3.0.0-alpha.41",
-        "contentHash": "iyW3Rj8zhTnXLriMGmfrsCnnd1FUBPHX4fDXriMznJ8v05II4JC2dlES+dOcvZfTEG+vPasJqek2qid6q8s2hQ=="
+        "contentHash": "9BmGMAb22Z3ZNjqoYBilS78opVYe4bKh/qA2bSFEhbMV6LveRn+PO2ZVi5SQCm+BKGcRlSwWnV8GfwroSeSpWg=="
       },
       "Avalonia": {
         "type": "Transitive",
@@ -37,14 +37,6 @@
         "type": "Transitive",
         "resolved": "11.3.2",
         "contentHash": "qHDToxto1e3hci5YqbG9n0Ty8mlp3zBUN5wT66wKqaDVzXyQ0do3EnRILd4Ke9jpvsktaPpgE0YjEk7hornryQ=="
-      },
-      "Avalonia.Controls.WebView": {
-        "type": "Transitive",
-        "resolved": "12.1.2",
-        "contentHash": "vMP8KLA0avtchWxqP/NAhU6MyTbJcExPGvkj8sW73cn7XvcCSW68XOWG6OEv/G34MAQIBlLChxbhKPJ1C6LWPw==",
-        "dependencies": {
-          "Avalonia": "12.0.0"
-        }
       },
       "Avalonia.Remote.Protocol": {
         "type": "Transitive",

@@ -21,7 +21,7 @@ public sealed class MagixSnapshotStoreTests
 
         store.Save(expected, default);
         var record = Assert.IsType<PluginDocumentRecord>(storage.Get("current"));
-        Assert.Equal("protected-value", record.Fields["skycd.magix_snapshot"]);
+        Assert.Equal("protected-value", record.Fields["skycd.magix_session"]);
 
         var reopened = new MagixSnapshotStore(storage, protection);
         var snapshot = Assert.IsType<MagixSnapshot>(reopened.Read(default));
@@ -41,6 +41,18 @@ public sealed class MagixSnapshotStoreTests
 
         Assert.Throws<MagixProtectedPropertyException>(() => store.Save(snapshot, default));
         Assert.Null(storage.Get("current"));
+    }
+
+    [Fact]
+    public void SnapshotWithADifferentCatalogPasswordStaysLocked()
+    {
+        var storage = new TestStorage();
+        var snapshot = new MagixSnapshot("account", "fingerprint", "test-cookie", DateTimeOffset.UtcNow, []);
+        new MagixSnapshotStore(storage, new TestProperties()).Save(snapshot, default);
+
+        var locked = new MagixSnapshotStore(storage, new TestProperties());
+        Assert.Null(locked.Read(default));
+        Assert.NotNull(storage.Get("current"));
     }
 
     internal sealed class TestStorage : IPluginDataStorage, IPluginCollection
@@ -67,8 +79,6 @@ public sealed class MagixSnapshotStoreTests
     {
         private object? plaintext;
 
-        public IEncryptedPropertyService ApplicationData => this;
-
         public bool IsPropertyEncrypted(object? value) => Equals(value, "protected-value");
 
         public object? Prepare(string propertyName, object? value)
@@ -82,6 +92,6 @@ public sealed class MagixSnapshotStoreTests
             return "protected-value";
         }
 
-        public object? Parse(string propertyName, object? value) => IsPropertyEncrypted(value) ? plaintext : value;
+        public object? Parse(string propertyName, object? value) => IsPropertyEncrypted(value) ? plaintext ?? value : value;
     }
 }

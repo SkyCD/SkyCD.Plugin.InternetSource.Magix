@@ -3,13 +3,12 @@ using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Storage;
-using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Accounts;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPluginConsumer
+public sealed class MagixAccountSession : IAccountCatalogSession
 {
     private static readonly SemaphoreSlim Gate = new(1);
     private const string Provider = "magix";
@@ -23,12 +22,6 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
     private readonly INetworkAvailability networkAvailability;
     private readonly IEncryptedPropertyService protectedProperties;
     private readonly MagixSnapshotStore snapshotStore;
-    private IBrowserSignIn? browser;
-
-    string IRequiredPluginConsumer.ProviderId => MagixServiceCenter.BrowserPluginId;
-
-    public void InitializeRequiredPlugin(IPluginServiceContainer? provider) =>
-        browser = provider?.GetService<IBrowserSignIn>();
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
         IPluginDataStorage storage, IEncryptedPropertyService protectedProperties)
@@ -54,14 +47,14 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
             MagixServiceCenter.ConnectedAccount? connection;
             try
             {
-                connection = await MagixServiceCenter.ConnectAsync(browser ?? throw new MagixBrowserPluginException(), cancellationToken);
+                connection = await MagixServiceCenter.ConnectAsync(cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                return SignInFailure(exception is MagixBrowserPluginException or MagixServiceCenterException
+                return SignInFailure(exception is MagixBrowserException or MagixServiceCenterException
                     ? exception.Message
-                    : $"SkyCD could not complete the MAGIX browser handoff ({exception.GetType().Name}).");
+                    : $"SkyCD could not complete the MAGIX sign-in ({exception.GetType().Name}).");
             }
 
             if (connection is not { } signedIn)

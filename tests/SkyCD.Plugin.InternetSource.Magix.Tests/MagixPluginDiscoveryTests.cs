@@ -1,12 +1,8 @@
 using System;
-using System.Collections.Generic;
-using System.Net;
 using System.Reflection;
-using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.SDK.Capabilities.Accounts;
-using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.SDK.Services;
 using Xunit;
@@ -24,7 +20,7 @@ public sealed class MagixPluginDiscoveryTests
         var resolver = new TestIconResolver();
         var session = CreateSession(resolver, online: false);
         Assert.IsAssignableFrom<IAccountCatalogSession>(session);
-        Assert.Equal("SkyCD.Plugin.WebBrowser", ((IRequiredPluginConsumer)session).ProviderId);
+        Assert.Empty(assembly.GetCustomAttributes<RequiredPluginAttribute>());
         Assert.Same(resolver.Image, session.Icon);
     }
 
@@ -37,22 +33,6 @@ public sealed class MagixPluginDiscoveryTests
         Assert.Contains("offline", result.Error);
         await Assert.ThrowsAsync<MagixOfflineException>(() => session.SyncAsync());
         await Assert.ThrowsAsync<MagixOfflineException>(() => session.RefreshFolderAsync("account", "unused", default));
-    }
-
-    [Fact]
-    public async Task SignInUsesTheRequiredPluginContainerAndHandlesProviderRemoval()
-    {
-        var session = CreateSession(new TestIconResolver(), online: true);
-        var browser = new TestBrowser();
-        session.InitializeRequiredPlugin(browser);
-
-        var result = await session.ConnectAsync();
-        Assert.False(result.Success);
-        Assert.Equal("ap.magix.com", browser.SignInUrl?.Host);
-
-        session.InitializeRequiredPlugin(null);
-        var unavailable = await session.ConnectAsync();
-        Assert.Equal(new MagixBrowserPluginException().Message, unavailable.Error);
     }
 
     private static MagixAccountSession CreateSession(TestIconResolver resolver, bool online) =>
@@ -79,17 +59,4 @@ public sealed class MagixPluginDiscoveryTests
         }
     }
 
-    private sealed class TestBrowser : IBrowserSignIn, IPluginServiceContainer
-    {
-        public Uri? SignInUrl { get; private set; }
-
-        public Task<IReadOnlyList<Cookie>?> SignInAsync(Uri signInUrl,
-            Func<IReadOnlyList<Cookie>, CancellationToken, Task<bool>> hasSignedIn, CancellationToken cancellationToken)
-        {
-            SignInUrl = signInUrl;
-            return Task.FromResult<IReadOnlyList<Cookie>?>(null);
-        }
-
-        public TService? GetService<TService>() where TService : class => this as TService;
-    }
 }

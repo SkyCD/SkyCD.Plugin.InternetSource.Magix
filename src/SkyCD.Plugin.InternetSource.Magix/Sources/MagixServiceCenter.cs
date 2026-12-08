@@ -1,21 +1,19 @@
 using System.Net;
 using SkyCD.Plugin.InternetSource.Magix.Models;
-using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.Plugin.InternetSource.Magix.Views;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
 internal static class MagixServiceCenter
 {
-    internal const string BrowserPluginId = "SkyCD.Plugin.WebBrowser";
     internal const string Portal = "https://ap.magix.com/servicecenter/index.php?lang=US&style=embed14&module=";
 
-    internal static async Task<ConnectedAccount?> ConnectAsync(IBrowserSignIn browser,
-        CancellationToken cancellationToken)
+    internal static async Task<ConnectedAccount?> ConnectAsync(CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(5));
         ConnectedAccount? result = null;
-        var cookies = await browser.SignInAsync(new Uri(Portal + "quickregister"), async (captured, cancel) =>
+        var cookies = await MagixSignInWindow.SignInAsync(new Uri(Portal + "quickregister"), async (captured, cancel) =>
         {
             var (names, state, products) = await MagixHttpRefresh.ReadAsync(MagixHttpRefresh.SaveCookies(captured), cancel);
             if (names is null || state is null || products is null)
