@@ -10,7 +10,7 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 public sealed class MagixRemoteSessionTests
 {
     [Fact]
-    public void ListsInstallerAndManualWithStablePathsAndRefreshedCredentials()
+    public void ListsInstallerAndManualWithStableSourcePaths()
     {
         var installer = new Uri("https://dl03-cdn-1.magix.com/setup.exe");
         var manual = new Uri("https://dl03-cdn-1.magix.com/manual.pdf");
@@ -18,8 +18,8 @@ public sealed class MagixRemoteSessionTests
         [
             new("Example", "test-serial", [new("Installer", installer, true), new("Manual", manual, false)])
         ];
-        using var session = new MagixRemoteSession("account", "renewed-cookie", products);
-        var entries = session.ListDirectory("/");
+        using var session = new MagixRemoteSession("/account", products);
+        var entries = session.ListDirectory("/account");
         Assert.Collection(entries, entry =>
         {
             Assert.Equal("Example.exe", entry.Name);
@@ -33,10 +33,8 @@ public sealed class MagixRemoteSessionTests
             Assert.False(entry.Properties.ContainsKey("Serial number"));
         });
 
-        using var reopened = new MagixRemoteSession("account", "another-cookie", products);
-        Assert.Equal(entries.Select(entry => entry.FullName), reopened.ListDirectory("/").Select(entry => entry.FullName));
+        using var reopened = new MagixRemoteSession("/account", products);
+        Assert.Equal(entries.Select(entry => entry.FullName), reopened.ListDirectory("/account").Select(entry => entry.FullName));
         Assert.Throws<RemoteDirectoryNotFoundException>(() => session.ListDirectory("/missing"));
-        Assert.Equal("account", session.GetCredentialsForStorage().Username);
-        Assert.Equal("renewed-cookie", session.GetCredentialsForStorage().Password);
     }
 }

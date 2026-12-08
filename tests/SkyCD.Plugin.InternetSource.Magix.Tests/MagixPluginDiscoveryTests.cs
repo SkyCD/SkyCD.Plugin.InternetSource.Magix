@@ -33,9 +33,23 @@ public sealed class MagixPluginDiscoveryTests
         Assert.False(result.Success);
         Assert.Contains("offline", result.Error);
         await Assert.ThrowsAsync<RemoteConnectionException>(() => session.SyncAsync());
-        Assert.Throws<RemoteConnectionException>(() => session.Connect(
-            new RemoteLocation("magix", "account", 443, "/", "magix://account/", RemoteTlsMode.Implicit),
-            new RemoteCredentials(Guid.NewGuid().ToString("N"), "unused", false), default));
+        var location = Location();
+        Assert.Throws<RemoteConnectionException>(() => session.Connect(location, default));
+        await Assert.ThrowsAsync<RemoteAuthenticationException>(() => session.RequestCredentialsAsync(location, default));
+    }
+
+    [Fact]
+    public void MissingPluginCredentialsRaiseSignInFailure()
+    {
+        var session = CreateSession(new TestIconResolver(), online: true);
+        Assert.True(session.ManagesCredentials);
+        Assert.Throws<RemoteAuthenticationException>(() => session.Connect(Location(), default));
+    }
+
+    private static RemoteLocation Location()
+    {
+        var path = "/" + Guid.NewGuid().ToString("N");
+        return new RemoteLocation("magix", "account", 443, path, "magix://account" + path, RemoteTlsMode.Implicit);
     }
 
     private static MagixAccountSession CreateSession(TestIconResolver resolver, bool online) =>

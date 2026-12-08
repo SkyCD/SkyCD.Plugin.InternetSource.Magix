@@ -6,7 +6,7 @@ using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
-internal sealed class MagixRemoteSession(string accountId, string state, MagixProductDetails[] products)
+internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] products)
     : IRemoteCatalogFileSession
 {
     private static readonly HttpClient AssetClient = new(new HttpClientHandler
@@ -14,12 +14,10 @@ internal sealed class MagixRemoteSession(string accountId, string state, MagixPr
         AllowAutoRedirect = false,
         UseCookies = false
     });
-    private readonly RemoteEntry[] entries = BuildEntries(products);
+    private readonly RemoteEntry[] entries = BuildEntries(rootPath, products);
 
     public IReadOnlyList<RemoteEntry> ListDirectory(string path) =>
-        path == "/" ? entries : throw new RemoteDirectoryNotFoundException(path);
-
-    public RemoteCredentials GetCredentialsForStorage() => new(accountId, state, anonymous: false);
+        path == rootPath ? entries : throw new RemoteDirectoryNotFoundException(path);
 
     public async Task CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
     {
@@ -41,7 +39,7 @@ internal sealed class MagixRemoteSession(string accountId, string state, MagixPr
 
     internal static string RecordId(string product) => AccountNormalization.BuildId("magix", "license", product);
 
-    private static RemoteEntry[] BuildEntries(IEnumerable<MagixProductDetails> products)
+    private static RemoteEntry[] BuildEntries(string rootPath, IEnumerable<MagixProductDetails> products)
     {
         var entries = new List<RemoteEntry>();
         foreach (var group in products.GroupBy(product => RecordId(product.Name), StringComparer.Ordinal))
@@ -49,20 +47,20 @@ internal sealed class MagixRemoteSession(string accountId, string state, MagixPr
             var serial = group.Select(product => product.SerialNumber).FirstOrDefault(value => value is not null);
             var downloads = group.SelectMany(product => product.Downloads).DistinctBy(download => download.Url).ToArray();
             var primary = downloads.FirstOrDefault(download => download.IsInstaller);
-            entries.Add(CreateEntry(group.First().Name + ".exe", group.Key, primary?.Url, serial));
+            entries.Add(CreateEntry(rootPath, group.First().Name + ".exe", group.Key, primary?.Url, serial));
 
             foreach (var asset in downloads.Where(download => download != primary))
             {
                 var assetId = $"{group.Key}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(asset.Url.AbsoluteUri)))[..16]}";
                 var name = Path.GetFileName(Uri.UnescapeDataString(asset.Url.AbsolutePath));
-                entries.Add(CreateEntry(name, assetId, asset.Url, asset.IsInstaller ? serial : null));
+                entries.Add(CreateEntry(rootPath, name, assetId, asset.Url, asset.IsInstaller ? serial : null));
             }
         }
 
         return entries.ToArray();
     }
 
-    private static RemoteEntry CreateEntry(string name, string recordId, Uri? url, string? serial)
+    private static RemoteEntry CreateEntry(string rootPath, string name, string recordId, Uri? url, string? serial)
     {
         var properties = new Dictionary<string, object?> { ["AccountRecordId"] = recordId, ["AccountProvider"] = "magix" };
         if (url is not null)
@@ -76,7 +74,7 @@ internal sealed class MagixRemoteSession(string accountId, string state, MagixPr
         }
 
         var safeName = name.Replace('/', '_').Replace('\\', '_');
-        return new RemoteEntry(safeName, "/" + recordId, "/", false, 0, null, null)
+        return new RemoteEntry(safeName, rootPath + "/" + recordId, rootPath, false, 0, null, null)
         {
             Properties = properties
         };

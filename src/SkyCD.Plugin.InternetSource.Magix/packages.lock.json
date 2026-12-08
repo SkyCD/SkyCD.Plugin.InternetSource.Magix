@@ -21,7 +21,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.41, 3.0.0-alpha.41]",
         "resolved": "3.0.0-alpha.41",
-        "contentHash": "FzankjpgCsLyl8ApYNu/tbypnezD5TZyUDWSkl70fEs7CpGFwBs3T5pPTdyKQxnVSZ4Ai5mQrQfEIcbGYq3Mcw=="
+        "contentHash": "HuJzKH6Rq31z8Ww2eE7Owj8XOAvpu42LssXymgjPYkn7ZYlO2RERmsetVeS8kC/su0jp0aPK2ZqXRc1QKS0FPA=="
       },
       "Avalonia": {
         "type": "Transitive",

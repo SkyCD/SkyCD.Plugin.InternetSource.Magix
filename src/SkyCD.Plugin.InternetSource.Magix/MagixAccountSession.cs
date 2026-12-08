@@ -33,7 +33,24 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
 
     public object Icon => iconResolver.ResolvePluginIcon<MagixAccountSession>();
 
-    public async Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default)
+    public async Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default) =>
+        await SignInAsync(null, cancellationToken) ?? SignInFailure("MAGIX sign-in is required.");
+
+    public async Task RequestCredentialsAsync(RemoteLocation location, CancellationToken cancellationToken)
+    {
+        var accountId = GetAccountId(location);
+        var result = await SignInAsync(accountId, cancellationToken);
+        if (result is null)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+        if (!result.Success)
+        {
+            throw new RemoteAuthenticationException(Provider);
+        }
+    }
+
+    private async Task<AccountConnectionResult?> SignInAsync(string? requestedAccount, CancellationToken cancellationToken)
     {
         await Gate.WaitAsync(cancellationToken);
         try
@@ -58,13 +75,21 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
 
             if (connection is not { } signedIn)
             {
-                return SignInFailure("MAGIX sign-in is required.");
+                return null;
             }
 
             try
             {
-                var previous = snapshotStore.Read(cancellationToken);
-                var id = previous?.AccountFingerprint == signedIn.Fingerprint ? previous.AccountId : Guid.NewGuid().ToString("N");
+                var previous = snapshotStore.Read(cancellationToken, requestedAccount);
+                if (requestedAccount is not null && previous is not null &&
+                    !string.Equals(previous.AccountFingerprint, signedIn.Fingerprint, StringComparison.Ordinal))
+                {
+                    return SignInFailure("Sign in to the MAGIX account originally used for this source.");
+                }
+
+                var id = requestedAccount ?? (previous?.AccountFingerprint == signedIn.Fingerprint
+                    ? previous.AccountId
+                    : Guid.NewGuid().ToString("N"));
                 snapshotStore.Save(new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
                     DateTimeOffset.UtcNow, signedIn.Names, signedIn.Products, signedIn.Email), cancellationToken);
                 return new AccountConnectionResult { Success = true, AccountId = id };
@@ -135,17 +160,7 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
                 return;
             }
 
-            var (names, renewedState, products) = await MagixHttpRefresh.ReadAsync(state, cancellationToken);
-            var next = names is null
-                ? snapshot with { BrowserState = null }
-                : snapshot with
-                {
-                    BrowserState = renewedState,
-                    SyncedAt = DateTimeOffset.UtcNow,
-                    ProductNames = names,
-                    ProductDetails = products
-                };
-            snapshotStore.Save(next, cancellationToken);
+            await RefreshSnapshotAsync(snapshot, state, cancellationToken, selectAccount: true);
         }
         finally
         {
@@ -156,66 +171,87 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
     public IReadOnlyList<IRemoteCatalogConnector> Connectors => [this];
 
     public string Scheme => Provider;
+    public bool ManagesCredentials => true;
     public int DefaultPort => 443;
     public RemoteTlsMode DefaultTlsMode => RemoteTlsMode.Implicit;
     public StringComparer PathComparer => StringComparer.Ordinal;
 
-    public string NormalizePath(string? path) => string.IsNullOrEmpty(path) ? "/" : path;
+    public string NormalizePath(string? path) => "/" + (path ?? string.Empty).Trim('/');
 
-    public bool CanConfirmCredentials(RemoteCredentials credentials) =>
-        !credentials.Anonymous && Guid.TryParseExact(credentials.Username, "N", out _);
+    public bool CanConfirmCredentials(RemoteCredentials credentials) => false;
 
     public (string Username, string Password) ResolveCredentials(RemoteCredentials credentials) =>
-        CanConfirmCredentials(credentials)
-            ? (credentials.Username!, credentials.Password ?? string.Empty)
-            : throw new RemoteAuthenticationException(Provider);
+        throw new RemoteAuthenticationException(Provider);
 
     public RemoteConnectionException ConnectionFailed(RemoteLocation location, Exception? cause = null,
         string? detail = null) => new(Provider, location.PublicUrl, cause, detail);
 
     public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) => Connect(location, cancellationToken);
+
+    public IRemoteCatalogSession Connect(RemoteLocation location, CancellationToken cancellationToken)
     {
-        if (location.Host != "account" || location.Port != DefaultPort || location.Path != "/" ||
-            location.TlsMode != DefaultTlsMode || !networkAvailability.IsOnline)
+        var accountId = GetAccountId(location);
+        if (!networkAvailability.IsOnline)
         {
             throw ConnectionFailed(location);
         }
 
-        var (accountId, state) = ResolveCredentials(credentials);
-        if (state.Length == 0)
-        {
-            Gate.Wait(cancellationToken);
-            try
-            {
-                if (snapshotStore.Read(cancellationToken) is not { BrowserState: { } saved } snapshot ||
-                    snapshot.AccountId != accountId)
-                {
-                    throw new RemoteAuthenticationException(Provider);
-                }
-
-                state = saved;
-            }
-            finally
-            {
-                Gate.Release();
-            }
-        }
-
+        Gate.Wait(cancellationToken);
         try
         {
-            var (_, renewedState, products) = MagixHttpRefresh.ReadAsync(state, cancellationToken).GetAwaiter().GetResult();
-            if (renewedState is null || products is null)
+            if (snapshotStore.Read(cancellationToken, accountId) is not { BrowserState: { } state } snapshot)
             {
                 throw new RemoteAuthenticationException(Provider);
             }
 
-            return new MagixRemoteSession(accountId, renewedState, products);
+            var refreshed = RefreshSnapshotAsync(snapshot, state, cancellationToken, selectAccount: false)
+                .GetAwaiter().GetResult();
+            if (refreshed is not { BrowserState: not null, ProductDetails: { } products })
+            {
+                throw new RemoteAuthenticationException(Provider);
+            }
+
+            return new MagixRemoteSession(location.Path, products);
         }
         catch (MagixServiceCenterException exception)
         {
             throw ConnectionFailed(location, exception);
         }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    private string GetAccountId(RemoteLocation location)
+    {
+        var accountId = location.Path.Trim('/');
+        if (location.Scheme != Scheme || location.Host != "account" || location.Port != DefaultPort ||
+            location.TlsMode != DefaultTlsMode || !Guid.TryParseExact(accountId, "N", out _))
+        {
+            throw ConnectionFailed(location);
+        }
+
+        return accountId;
+    }
+
+    private async Task<MagixSnapshot> RefreshSnapshotAsync(MagixSnapshot snapshot, string state,
+        CancellationToken cancellationToken, bool selectAccount)
+    {
+        var (names, renewedState, products) = await MagixHttpRefresh.ReadAsync(state, cancellationToken)
+            .ConfigureAwait(false);
+        var next = names is null
+            ? snapshot with { BrowserState = null }
+            : snapshot with
+            {
+                BrowserState = renewedState,
+                SyncedAt = DateTimeOffset.UtcNow,
+                ProductNames = names,
+                ProductDetails = products
+            };
+        snapshotStore.Save(next, cancellationToken, selectAccount);
+        return next;
     }
 
     public async Task SignOutAsync(CancellationToken cancellationToken = default)

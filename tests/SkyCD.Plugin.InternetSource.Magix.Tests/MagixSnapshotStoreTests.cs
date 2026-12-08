@@ -12,7 +12,7 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 public sealed class MagixSnapshotStoreTests
 {
     [Fact]
-    public void SnapshotIsSavedAsAProtectedPropertyAndSignOutClearsIt()
+    public void SnapshotIsSavedAsAProtectedPropertyAndCanBeDeselected()
     {
         var storage = new TestStorage();
         var protection = new TestProperties();
@@ -20,8 +20,8 @@ public sealed class MagixSnapshotStoreTests
         var store = new MagixSnapshotStore(storage, protection);
 
         store.Save(expected, default);
-        var record = Assert.IsType<PluginDocumentRecord>(storage.Get("current"));
-        Assert.Equal("protected-value", record.Fields["skycd.magix_session"]);
+        var record = Assert.IsType<PluginDocumentRecord>(storage.Get("account"));
+        Assert.StartsWith("protected-", Assert.IsType<string>(record.Fields["skycd.magix_session"]));
 
         var reopened = new MagixSnapshotStore(storage, protection);
         var snapshot = Assert.IsType<MagixSnapshot>(reopened.Read(default));
@@ -55,9 +55,25 @@ public sealed class MagixSnapshotStoreTests
         Assert.NotNull(storage.Get("current"));
     }
 
+    [Fact]
+    public void RenewingOneAccountsCredentialsDoesNotReplaceAnotherAccountsSnapshot()
+    {
+        var store = new MagixSnapshotStore(new TestStorage(), new TestProperties());
+        var first = new MagixSnapshot("first", "fingerprint-1", "cookie-1", DateTimeOffset.UtcNow, []);
+        var second = new MagixSnapshot("second", "fingerprint-2", "cookie-2", DateTimeOffset.UtcNow, []);
+        store.Save(first, default);
+        store.Save(second, default);
+
+        store.Save(first with { BrowserState = "renewed-cookie" }, default, selectAccount: false);
+
+        Assert.Equal("second", store.Read(default)?.AccountId);
+        Assert.Equal("cookie-2", store.Read(default)?.BrowserState);
+        Assert.Equal("renewed-cookie", store.Read(default, "first")?.BrowserState);
+    }
+
     internal sealed class TestStorage : IPluginDataStorage, IPluginCollection
     {
-        private PluginDocumentRecord? record;
+        private readonly Dictionary<string, PluginDocumentRecord> records = new();
 
         public string Name => "account";
 
@@ -69,17 +85,17 @@ public sealed class MagixSnapshotStoreTests
 
         public IPluginTemporaryCollection CreateTemporaryCollection(string name) => throw new NotSupportedException();
 
-        public PluginDocumentRecord? Get(string id) => record?.Id == id ? record : null;
-        public IReadOnlyList<PluginDocumentRecord> GetAll() => record is { } value ? [value] : [];
-        public void Upsert(string id, IReadOnlyDictionary<string, object?> fields) => record = new(id, fields);
-        public void Delete(string id) => record = null;
+        public PluginDocumentRecord? Get(string id) => records.GetValueOrDefault(id);
+        public IReadOnlyList<PluginDocumentRecord> GetAll() => [.. records.Values];
+        public void Upsert(string id, IReadOnlyDictionary<string, object?> fields) => records[id] = new(id, fields);
+        public void Delete(string id) => records.Remove(id);
     }
 
     internal sealed class TestProperties(bool canProtect = true) : IEncryptedPropertyService
     {
-        private object? plaintext;
+        private readonly Dictionary<string, object?> values = new();
 
-        public bool IsPropertyEncrypted(object? value) => Equals(value, "protected-value");
+        public bool IsPropertyEncrypted(object? value) => value is string text && text.StartsWith("protected-");
 
         public object? Prepare(string propertyName, object? value)
         {
@@ -88,10 +104,11 @@ public sealed class MagixSnapshotStoreTests
                 return value;
             }
 
-            plaintext = value;
-            return "protected-value";
+            var encrypted = $"protected-{Guid.NewGuid():N}";
+            values.Add(encrypted, value);
+            return encrypted;
         }
 
-        public object? Parse(string propertyName, object? value) => IsPropertyEncrypted(value) ? plaintext ?? value : value;
+        public object? Parse(string propertyName, object? value) => value is string text ? values.GetValueOrDefault(text, value) : value;
     }
 }
