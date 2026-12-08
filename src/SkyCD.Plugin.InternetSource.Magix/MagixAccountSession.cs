@@ -202,13 +202,20 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
             }
         }
 
-        var (_, renewedState, products) = MagixHttpRefresh.ReadAsync(state, cancellationToken).GetAwaiter().GetResult();
-        if (renewedState is null || products is null)
+        try
         {
-            throw new RemoteAuthenticationException(Provider);
-        }
+            var (_, renewedState, products) = MagixHttpRefresh.ReadAsync(state, cancellationToken).GetAwaiter().GetResult();
+            if (renewedState is null || products is null)
+            {
+                throw new RemoteAuthenticationException(Provider);
+            }
 
-        return new MagixRemoteSession(accountId, renewedState, products);
+            return new MagixRemoteSession(accountId, renewedState, products);
+        }
+        catch (MagixServiceCenterException exception)
+        {
+            throw ConnectionFailed(location, exception);
+        }
     }
 
     public async Task SignOutAsync(CancellationToken cancellationToken = default)
