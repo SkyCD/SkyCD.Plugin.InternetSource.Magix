@@ -16,7 +16,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.41, 3.0.0-alpha.41]",
         "resolved": "3.0.0-alpha.41",
-        "contentHash": "9BmGMAb22Z3ZNjqoYBilS78opVYe4bKh/qA2bSFEhbMV6LveRn+PO2ZVi5SQCm+BKGcRlSwWnV8GfwroSeSpWg=="
+        "contentHash": "FzankjpgCsLyl8ApYNu/tbypnezD5TZyUDWSkl70fEs7CpGFwBs3T5pPTdyKQxnVSZ4Ai5mQrQfEIcbGYq3Mcw=="
       },
       "xunit": {
         "type": "Direct",

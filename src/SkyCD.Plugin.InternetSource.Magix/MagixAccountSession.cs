@@ -5,14 +5,15 @@ using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed class MagixAccountSession : IAccountCatalogSession
+public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties, IRemoteCatalogConnectorProvider, IRemoteCatalogConnector
 {
     private static readonly SemaphoreSlim Gate = new(1);
     private const string Provider = "magix";
-    public string ProviderId => Provider;
 
     private const string SessionProperty = "skycd.magix_session";
 
@@ -20,7 +21,6 @@ public sealed class MagixAccountSession : IAccountCatalogSession
 
     private readonly IPluginIconResolver iconResolver;
     private readonly INetworkAvailability networkAvailability;
-    private readonly IEncryptedPropertyService protectedProperties;
     private readonly MagixSnapshotStore snapshotStore;
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
@@ -28,7 +28,6 @@ public sealed class MagixAccountSession : IAccountCatalogSession
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
-        this.protectedProperties = protectedProperties;
         snapshotStore = new MagixSnapshotStore(storage, protectedProperties);
     }
 
@@ -116,7 +115,7 @@ public sealed class MagixAccountSession : IAccountCatalogSession
             Products = snapshot?.ProductNames.Distinct(StringComparer.OrdinalIgnoreCase)
                 .Select(name => new AccountOwnedProduct
                 {
-                    Id = RecordId(name),
+                    Id = MagixRemoteSession.RecordId(name),
                     Product = name,
                     Status = "active"
                 }).ToArray() ?? []
@@ -127,7 +126,10 @@ public sealed class MagixAccountSession : IAccountCatalogSession
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            EnsureRefreshAvailable();
+            if (!networkAvailability.IsOnline)
+            {
+                throw new RemoteConnectionException(Provider, "MAGIX Service Center");
+            }
             if (snapshotStore.Read(cancellationToken) is not { BrowserState: { } state } snapshot)
             {
                 return;
@@ -151,117 +153,62 @@ public sealed class MagixAccountSession : IAccountCatalogSession
         }
     }
 
-    public async Task<IReadOnlyDictionary<string, AccountCatalogProduct>> GetCatalogProductsAsync(string accountId,
-        CancellationToken cancellationToken = default)
-    {
-        var products = await ReadProductDetailsAsync(accountId, cancellationToken);
-        return BuildCatalogProducts(products);
-    }
+    public IReadOnlyList<IRemoteCatalogConnector> Connectors => [this];
 
-    private static IReadOnlyDictionary<string, AccountCatalogProduct> BuildCatalogProducts(MagixProductDetails[] products) =>
-        products.GroupBy(product => RecordId(product.Name), StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => new AccountCatalogProduct(
-                group.Select(product => product.SerialNumber).FirstOrDefault(serial => serial is not null),
-                group.SelectMany(product => product.Downloads).DistinctBy(download => download.Url).ToArray()),
-                StringComparer.Ordinal);
+    public string Scheme => Provider;
+    public int DefaultPort => 443;
+    public RemoteTlsMode DefaultTlsMode => RemoteTlsMode.Implicit;
+    public StringComparer PathComparer => StringComparer.Ordinal;
 
-    public async Task<string?> ExportFolderConnectionAsync(string accountId, CancellationToken cancellationToken)
-    {
-        await Gate.WaitAsync(cancellationToken);
-        try
-        {
-            var snapshot = snapshotStore.Read(cancellationToken);
-            return snapshot?.AccountId == accountId && snapshot.BrowserState is { } state
-                ? ProtectFolderState(state)
-                : null;
-        }
-        finally
-        {
-            Gate.Release();
-        }
-    }
+    public string NormalizePath(string? path) => string.IsNullOrEmpty(path) ? "/" : path;
 
-    public async Task<AccountCatalogRefresh?> RefreshFolderAsync(string accountId, string encryptedConnection,
+    public bool CanConfirmCredentials(RemoteCredentials credentials) =>
+        !credentials.Anonymous && Guid.TryParseExact(credentials.Username, "N", out _);
+
+    public (string Username, string Password) ResolveCredentials(RemoteCredentials credentials) =>
+        CanConfirmCredentials(credentials)
+            ? (credentials.Username!, credentials.Password ?? string.Empty)
+            : throw new RemoteAuthenticationException(Provider);
+
+    public RemoteConnectionException ConnectionFailed(RemoteLocation location, Exception? cause = null,
+        string? detail = null) => new(Provider, location.PublicUrl, cause, detail);
+
+    public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        EnsureRefreshAvailable();
-        var state = ReadFolderState(encryptedConnection);
-        if (state is null)
+        if (location.Host != "account" || location.Port != DefaultPort || location.Path != "/" ||
+            location.TlsMode != DefaultTlsMode || !networkAvailability.IsOnline)
         {
-            return null;
+            throw ConnectionFailed(location);
         }
 
-        var (names, renewedState, products) = await MagixHttpRefresh.ReadAsync(state, cancellationToken);
-        if (names is null || renewedState is null || products is null)
+        var (accountId, state) = ResolveCredentials(credentials);
+        if (state.Length == 0)
         {
-            return null;
-        }
-
-        var snapshot = new MagixSnapshot(accountId, string.Empty, renewedState, DateTimeOffset.UtcNow, names);
-        return new AccountCatalogRefresh(BuildStatus(snapshot), ProtectFolderState(renewedState),
-            BuildCatalogProducts(products));
-    }
-
-    private void EnsureRefreshAvailable()
-    {
-        if (!networkAvailability.IsOnline)
-        {
-            throw new MagixOfflineException();
-        }
-    }
-
-    private string? ReadFolderState(string connection)
-    {
-        if (!protectedProperties.IsPropertyEncrypted(connection))
-        {
-            return null;
-        }
-
-        var value = protectedProperties.Parse(SessionProperty, connection);
-        return ReferenceEquals(value, connection) ? null : value as string;
-    }
-
-    private string ProtectFolderState(string state)
-    {
-        var value = protectedProperties.Prepare(SessionProperty, state);
-        return protectedProperties.IsPropertyEncrypted(value) && value is string encrypted
-            ? encrypted
-            : throw new MagixProtectedPropertyException(SessionProperty);
-    }
-
-    private static string RecordId(string product) => AccountNormalization.BuildId(Provider, "license", product);
-
-    private async Task<MagixProductDetails[]> ReadProductDetailsAsync(string accountId,
-        CancellationToken cancellationToken)
-    {
-        await Gate.WaitAsync(cancellationToken);
-        try
-        {
-            var snapshot = snapshotStore.Read(cancellationToken);
-            return snapshot?.AccountId == accountId ? snapshot.ProductDetails ?? [] : [];
-        }
-        finally
-        {
-            Gate.Release();
-        }
-    }
-
-    public async Task EndImportSessionAsync(string accountId)
-    {
-        await Gate.WaitAsync();
-        try
-        {
-            if (snapshotStore.Read(CancellationToken.None) is { BrowserState: not null } snapshot &&
-                string.Equals(snapshot.AccountId, accountId, StringComparison.Ordinal))
+            Gate.Wait(cancellationToken);
+            try
             {
-                snapshotStore.Save(snapshot with { BrowserState = null }, CancellationToken.None);
+                if (snapshotStore.Read(cancellationToken) is not { BrowserState: { } saved } snapshot ||
+                    snapshot.AccountId != accountId)
+                {
+                    throw new RemoteAuthenticationException(Provider);
+                }
+
+                state = saved;
+            }
+            finally
+            {
+                Gate.Release();
             }
         }
-        finally
+
+        var (_, renewedState, products) = MagixHttpRefresh.ReadAsync(state, cancellationToken).GetAwaiter().GetResult();
+        if (renewedState is null || products is null)
         {
-            Gate.Release();
+            throw new RemoteAuthenticationException(Provider);
         }
+
+        return new MagixRemoteSession(accountId, renewedState, products);
     }
 
     public async Task SignOutAsync(CancellationToken cancellationToken = default)
@@ -269,7 +216,20 @@ public sealed class MagixAccountSession : IAccountCatalogSession
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            snapshotStore.Delete();
+            if (snapshotStore.Read(cancellationToken) is { } snapshot)
+            {
+                snapshotStore.Save(snapshot with
+                {
+                    BrowserState = null,
+                    ProductDetails = null,
+                    ProductNames = [],
+                    AccountEmail = null
+                }, cancellationToken);
+            }
+            else
+            {
+                snapshotStore.Delete();
+            }
         }
         finally
         {

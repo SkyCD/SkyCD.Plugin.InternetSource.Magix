@@ -1,4 +1,3 @@
-using SkyCD.SDK.Capabilities.Accounts;
 using System.Net;
 using System.Net.Mail;
 using System.Security.Cryptography;
@@ -156,11 +155,11 @@ internal static class MagixHttpRefresh
                 .FirstOrDefault(label => label.TextContent.Trim().TrimEnd(':').Equals("Serial number", StringComparison.OrdinalIgnoreCase))?
                 .ParentElement?.NextElementSibling;
             var serial = ReadSerialNumber(serialCell);
-            var downloads = new List<AccountCatalogDownload>();
+            var downloads = new List<MagixDownload>();
             foreach (var link in table.QuerySelectorAll("a.download[href]"))
             {
                 if (!Uri.TryCreate(ProductsUri, link.GetAttribute("href"), out var uri) ||
-                    uri.Scheme != Uri.UriSchemeHttps || !uri.Host.EndsWith(".magix.com", StringComparison.OrdinalIgnoreCase) ||
+                    uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || !uri.Host.EndsWith(".magix.com", StringComparison.OrdinalIgnoreCase) ||
                     uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
                     Path.GetExtension(uri.AbsolutePath).Length == 0)
                 {
@@ -169,7 +168,7 @@ internal static class MagixHttpRefresh
 
                 var label = link.TextContent.Trim();
                 var installer = Path.GetExtension(uri.AbsolutePath).Equals(".exe", StringComparison.OrdinalIgnoreCase);
-                downloads.Add(new AccountCatalogDownload(label, uri, installer));
+                downloads.Add(new MagixDownload(label, uri, installer));
             }
 
             return new MagixProductDetails(name, serial,

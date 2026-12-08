@@ -1,7 +1,7 @@
 using System;
 using System.Reflection;
 using System.Threading.Tasks;
-using SkyCD.Plugin.InternetSource.Magix.Exceptions;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.SDK.Services;
@@ -19,7 +19,8 @@ public sealed class MagixPluginDiscoveryTests
         Assert.Contains("SkyCD.Plugin.Icon.ico", assembly.GetManifestResourceNames());
         var resolver = new TestIconResolver();
         var session = CreateSession(resolver, online: false);
-        Assert.IsAssignableFrom<IAccountCatalogSession>(session);
+        Assert.IsAssignableFrom<IAccountSession>(session);
+        Assert.Same(session, Assert.Single(session.Connectors));
         Assert.Empty(assembly.GetCustomAttributes<RequiredPluginAttribute>());
         Assert.Same(resolver.Image, session.Icon);
     }
@@ -31,8 +32,10 @@ public sealed class MagixPluginDiscoveryTests
         var result = await session.ConnectAsync();
         Assert.False(result.Success);
         Assert.Contains("offline", result.Error);
-        await Assert.ThrowsAsync<MagixOfflineException>(() => session.SyncAsync());
-        await Assert.ThrowsAsync<MagixOfflineException>(() => session.RefreshFolderAsync("account", "unused", default));
+        await Assert.ThrowsAsync<RemoteConnectionException>(() => session.SyncAsync());
+        Assert.Throws<RemoteConnectionException>(() => session.Connect(
+            new RemoteLocation("magix", "account", 443, "/", "magix://account/", RemoteTlsMode.Implicit),
+            new RemoteCredentials(Guid.NewGuid().ToString("N"), "unused", false), default));
     }
 
     private static MagixAccountSession CreateSession(TestIconResolver resolver, bool online) =>
