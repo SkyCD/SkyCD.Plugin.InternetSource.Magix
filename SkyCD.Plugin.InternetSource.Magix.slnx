@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SkyCD.Plugin.InternetSource.Magix/SkyCD.Plugin.InternetSource.Magix.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SkyCD.Plugin.InternetSource.Magix.Tests/SkyCD.Plugin.InternetSource.Magix.Tests.csproj" />
+  </Folder>
+</Solution>
