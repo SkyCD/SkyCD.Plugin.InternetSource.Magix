@@ -56,8 +56,8 @@ public sealed class MagixPluginDiscoveryTests
     }
 
     private static MagixAccountSession CreateSession(TestIconResolver resolver, bool online) =>
-        new(resolver, new TestNetworkAvailability(online), new MagixSnapshotStoreTests.TestSettings(),
-            new MagixSnapshotStoreTests.ReversibleTestProtector());
+        new(resolver, new TestNetworkAvailability(online), new MagixSnapshotStoreTests.TestStorage(),
+            new MagixSnapshotStoreTests.TestProperties());
 
     private sealed class TestNetworkAvailability(bool isOnline) : INetworkAvailability
     {

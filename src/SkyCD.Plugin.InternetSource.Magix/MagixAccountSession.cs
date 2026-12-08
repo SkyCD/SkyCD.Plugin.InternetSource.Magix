@@ -1,10 +1,8 @@
-using System.Security.Cryptography;
-using System.Text;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Services;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Accounts;
@@ -23,8 +21,7 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
 
     private readonly IPluginIconResolver iconResolver;
     private readonly INetworkAvailability networkAvailability;
-    private readonly IEncryptedPropertyService? protectedProperties;
-    private readonly ILocalDataProtector localProtector;
+    private readonly IEncryptedPropertyService protectedProperties;
     private readonly MagixSnapshotStore snapshotStore;
     private IBrowserSignIn? browser;
 
@@ -34,14 +31,12 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
         browser = provider?.GetService<IBrowserSignIn>();
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
-        IPluginSettingsStore settingsStore, ILocalDataProtector localProtector,
-        IEncryptedPropertyService? protectedProperties = null)
+        IPluginDataStorage storage, IEncryptedPropertyService protectedProperties)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
         this.protectedProperties = protectedProperties;
-        this.localProtector = localProtector;
-        snapshotStore = new MagixSnapshotStore(settingsStore, localProtector);
+        snapshotStore = new MagixSnapshotStore(storage, protectedProperties);
     }
 
     public object Icon => iconResolver.ResolvePluginIcon<MagixAccountSession>();
@@ -76,7 +71,7 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
 
             try
             {
-                var previous = await snapshotStore.ReadAsync(cancellationToken);
+                var previous = snapshotStore.Read(cancellationToken);
                 var id = previous?.AccountFingerprint == signedIn.Fingerprint ? previous.AccountId : Guid.NewGuid().ToString("N");
                 snapshotStore.Save(new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
                     DateTimeOffset.UtcNow, signedIn.Names, signedIn.Products, signedIn.Email), cancellationToken);
@@ -106,7 +101,7 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
         MagixSnapshot? snapshot;
         try
         {
-            snapshot = await snapshotStore.ReadAsync(cancellationToken);
+            snapshot = snapshotStore.Read(cancellationToken);
         }
         finally
         {
@@ -140,7 +135,7 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
         try
         {
             EnsureRefreshAvailable();
-            if (await snapshotStore.ReadAsync(cancellationToken) is not { BrowserState: { } state } snapshot)
+            if (snapshotStore.Read(cancellationToken) is not { BrowserState: { } state } snapshot)
             {
                 return;
             }
@@ -182,9 +177,9 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var snapshot = await snapshotStore.ReadAsync(cancellationToken);
+            var snapshot = snapshotStore.Read(cancellationToken);
             return snapshot?.AccountId == accountId && snapshot.BrowserState is { } state
-                ? ProtectFolderState(accountId, state)
+                ? ProtectFolderState(state)
                 : null;
         }
         finally
@@ -198,7 +193,7 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
     {
         cancellationToken.ThrowIfCancellationRequested();
         EnsureRefreshAvailable();
-        var state = ReadFolderState(accountId, encryptedConnection);
+        var state = ReadFolderState(encryptedConnection);
         if (state is null)
         {
             return null;
@@ -211,7 +206,7 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
         }
 
         var snapshot = new MagixSnapshot(accountId, string.Empty, renewedState, DateTimeOffset.UtcNow, names);
-        return new AccountCatalogRefresh(BuildStatus(snapshot), ProtectFolderState(accountId, renewedState),
+        return new AccountCatalogRefresh(BuildStatus(snapshot), ProtectFolderState(renewedState),
             BuildCatalogProducts(products));
     }
 
@@ -223,46 +218,24 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
         }
     }
 
-    private string? ReadFolderState(string accountId, string connection)
+    private string? ReadFolderState(string connection)
     {
-        if (protectedProperties?.IsPropertyEncrypted(connection) == true)
+        if (!protectedProperties.IsPropertyEncrypted(connection))
         {
-            var value = protectedProperties.Parse(SessionProperty, connection);
-            return ReferenceEquals(value, connection) ? null : value as string;
+            return null;
         }
 
-        var plaintext = localProtector.Unprotect(Convert.FromBase64String(connection),
-            FolderPurpose(accountId));
-        try
-        {
-            return Encoding.UTF8.GetString(plaintext);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(plaintext);
-        }
+        var value = protectedProperties.Parse(SessionProperty, connection);
+        return ReferenceEquals(value, connection) ? null : value as string;
     }
 
-    private string ProtectFolderState(string accountId, string state)
+    private string ProtectFolderState(string state)
     {
-        var portable = protectedProperties?.Prepare(SessionProperty, state);
-        if (protectedProperties?.IsPropertyEncrypted(portable) == true)
-        {
-            return (string)portable!;
-        }
-
-        var plaintext = Encoding.UTF8.GetBytes(state);
-        try
-        {
-            return Convert.ToBase64String(localProtector.Protect(plaintext, FolderPurpose(accountId)));
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(plaintext);
-        }
+        var value = protectedProperties.Prepare(SessionProperty, state);
+        return protectedProperties.IsPropertyEncrypted(value) && value is string encrypted
+            ? encrypted
+            : throw new MagixProtectedPropertyException(SessionProperty);
     }
-
-    private static byte[] FolderPurpose(string accountId) => Encoding.UTF8.GetBytes($"SkyCD.Magix.Folder:{accountId}");
 
     private static string RecordId(string product) => AccountNormalization.BuildId(Provider, "license", product);
 
@@ -272,7 +245,7 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var snapshot = await snapshotStore.ReadAsync(cancellationToken);
+            var snapshot = snapshotStore.Read(cancellationToken);
             return snapshot?.AccountId == accountId ? snapshot.ProductDetails ?? [] : [];
         }
         finally
@@ -286,7 +259,7 @@ public sealed class MagixAccountSession : IAccountCatalogSession, IRequiredPlugi
         await Gate.WaitAsync();
         try
         {
-            if (await snapshotStore.ReadAsync(CancellationToken.None) is { BrowserState: not null } snapshot &&
+            if (snapshotStore.Read(CancellationToken.None) is { BrowserState: not null } snapshot &&
                 string.Equals(snapshot.AccountId, accountId, StringComparison.Ordinal))
             {
                 snapshotStore.Save(snapshot with { BrowserState = null }, CancellationToken.None);

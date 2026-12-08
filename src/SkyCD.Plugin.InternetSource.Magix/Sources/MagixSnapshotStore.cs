@@ -1,76 +1,49 @@
-using System.Security.Cryptography;
 using System.Text.Json;
-using SkyCD.SDK.Services;
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
-internal sealed class MagixSnapshotStore(IPluginSettingsStore store, ILocalDataProtector protector,
-    string legacyPath)
+internal sealed class MagixSnapshotStore(IPluginDataStorage storage, IEncryptedPropertyService protection)
 {
-    private const string SnapshotKey = "encryptedSnapshot";
-    private static readonly byte[] Purpose = "SkyCD.Magix.ServiceCenter"u8.ToArray();
-    private static readonly string LegacyPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "Magix", "snapshot");
+    private const string CollectionName = "account";
+    private const string RecordId = "current";
+    private const string SnapshotKey = "skycd.magix_snapshot";
 
-    public MagixSnapshotStore(IPluginSettingsStore store, ILocalDataProtector protector)
-        : this(store, protector, LegacyPath)
-    {
-    }
-
-    public async Task<MagixSnapshot?> ReadAsync(CancellationToken cancellationToken)
+    public MagixSnapshot? Read(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        byte[] encrypted;
-        if (store.TryGetValue(SnapshotKey, out var snapshot))
+        var value = storage.OpenCollection(CollectionName).Get(RecordId)?.Fields.GetValueOrDefault(SnapshotKey);
+        if (value is null)
         {
-            if (string.IsNullOrEmpty(snapshot))
-            {
-                return null;
-            }
-
-            encrypted = Convert.FromBase64String(snapshot);
-        }
-        else
-        {
-            if (!File.Exists(legacyPath))
-            {
-                return null;
-            }
-
-            encrypted = await File.ReadAllBytesAsync(legacyPath, cancellationToken);
+            return null;
         }
 
-        var plaintext = protector.Unprotect(encrypted, Purpose);
-        try
+        var properties = protection.ApplicationData;
+        if (!properties.IsPropertyEncrypted(value) || properties.Parse(SnapshotKey, value) is not string json ||
+            ReferenceEquals(json, value))
         {
-            return JsonSerializer.Deserialize<MagixSnapshot>(plaintext);
+            throw new MagixProtectedPropertyException(SnapshotKey);
         }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(plaintext);
-        }
+
+        return JsonSerializer.Deserialize<MagixSnapshot>(json);
     }
 
     public void Save(MagixSnapshot snapshot, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var plaintext = JsonSerializer.SerializeToUtf8Bytes(snapshot);
-        try
+        var properties = protection.ApplicationData;
+        var value = properties.Prepare(SnapshotKey, JsonSerializer.Serialize(snapshot));
+        if (!properties.IsPropertyEncrypted(value))
         {
-            var encrypted = protector.Protect(plaintext, Purpose);
-            cancellationToken.ThrowIfCancellationRequested();
-            SaveEncrypted(Convert.ToBase64String(encrypted));
+            throw new MagixProtectedPropertyException(SnapshotKey);
         }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(plaintext);
-        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        storage.OpenCollection(CollectionName).Upsert(RecordId, new Dictionary<string, object?> { [SnapshotKey] = value });
     }
 
-    public void Delete() => SaveEncrypted(string.Empty);
-
-    private void SaveEncrypted(string snapshot) =>
-        store.SetValue(SnapshotKey, snapshot);
+    public void Delete() => storage.OpenCollection(CollectionName).Upsert(RecordId, new Dictionary<string, object?>());
 }

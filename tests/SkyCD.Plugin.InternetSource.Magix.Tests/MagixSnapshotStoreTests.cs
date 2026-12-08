@@ -1,14 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Storage;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Tests;
@@ -16,65 +12,76 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 public sealed class MagixSnapshotStoreTests
 {
     [Fact]
-    public async Task SnapshotUsesExistingSettingAndSignOutClearsIt()
+    public void SnapshotIsSavedAsAProtectedPropertyAndSignOutClearsIt()
     {
-        var settings = new TestSettings();
-        var protector = new ReversibleTestProtector();
+        var storage = new TestStorage();
+        var protection = new TestProperties();
         var expected = new MagixSnapshot("account", "fingerprint", "test-cookie", DateTimeOffset.UtcNow, ["Test product"]);
-        var store = new MagixSnapshotStore(settings, protector, "unused");
-        store.Save(expected, CancellationToken.None);
-        Assert.True(settings.TryGetValue("encryptedSnapshot", out var encrypted));
-        Assert.DoesNotContain("test-cookie", encrypted);
+        var store = new MagixSnapshotStore(storage, protection);
 
-        var reopened = new MagixSnapshotStore(settings, protector, "unused");
-        var actual = Assert.IsType<MagixSnapshot>(await reopened.ReadAsync(CancellationToken.None));
-        Assert.Equal(expected.BrowserState, actual.BrowserState);
-        Assert.Equal(expected.ProductNames, actual.ProductNames);
+        store.Save(expected, default);
+        var record = Assert.IsType<PluginDocumentRecord>(storage.Get("current"));
+        Assert.Equal("protected-value", record.Fields["skycd.magix_snapshot"]);
+
+        var reopened = new MagixSnapshotStore(storage, protection);
+        var snapshot = Assert.IsType<MagixSnapshot>(reopened.Read(default));
+        Assert.Equal(expected.BrowserState, snapshot.BrowserState);
+        Assert.Equal(expected.ProductNames, snapshot.ProductNames);
 
         reopened.Delete();
-        Assert.Null(await reopened.ReadAsync(CancellationToken.None));
+        Assert.Null(reopened.Read(default));
     }
 
     [Fact]
-    public async Task LegacySnapshotIsReadableAndSignOutDoesNotReopenIt()
+    public void SnapshotRefusesToStorePlaintext()
     {
-        var directory = Directory.CreateTempSubdirectory();
-        try
-        {
-            var path = Path.Combine(directory.FullName, "snapshot");
-            var snapshot = new MagixSnapshot("account", "fingerprint", "test-cookie", DateTimeOffset.UtcNow, []);
-            var protector = new ReversibleTestProtector();
-            await File.WriteAllBytesAsync(path, protector.Protect(JsonSerializer.SerializeToUtf8Bytes(snapshot),
-                "SkyCD.Magix.ServiceCenter"u8.ToArray()));
+        var storage = new TestStorage();
+        var store = new MagixSnapshotStore(storage, new TestProperties(canProtect: false));
+        var snapshot = new MagixSnapshot("account", "fingerprint", "test-cookie", DateTimeOffset.UtcNow, []);
 
-            var store = new MagixSnapshotStore(new TestSettings(), protector, path);
-            Assert.Equal(snapshot.AccountId, (await store.ReadAsync(CancellationToken.None))?.AccountId);
-
-            store.Delete();
-            Assert.Null(await store.ReadAsync(CancellationToken.None));
-        }
-        finally
-        {
-            directory.Delete(recursive: true);
-        }
+        Assert.Throws<MagixProtectedPropertyException>(() => store.Save(snapshot, default));
+        Assert.Null(storage.Get("current"));
     }
 
-    internal sealed class TestSettings : IPluginSettingsStore
+    internal sealed class TestStorage : IPluginDataStorage, IPluginCollection
     {
-        private readonly Dictionary<string, string?> values = new();
+        private PluginDocumentRecord? record;
 
-        public bool TryGetValue(string key, out string? value) => values.TryGetValue(key, out value);
-        public void SetValue(string key, string? value) => values[key] = value;
-    }
+        public string Name => "account";
 
-    internal sealed class ReversibleTestProtector : ILocalDataProtector
-    {
-        public byte[] Protect(byte[] plaintext, byte[] purpose)
+        public IPluginCollection OpenCollection(string name)
         {
-            Assert.Equal("SkyCD.Magix.ServiceCenter"u8.ToArray(), purpose);
-            return plaintext.Reverse().ToArray();
+            Assert.Equal(Name, name);
+            return this;
         }
 
-        public byte[] Unprotect(byte[] ciphertext, byte[] purpose) => Protect(ciphertext, purpose);
+        public IPluginTemporaryCollection CreateTemporaryCollection(string name) => throw new NotSupportedException();
+
+        public PluginDocumentRecord? Get(string id) => record?.Id == id ? record : null;
+        public IReadOnlyList<PluginDocumentRecord> GetAll() => record is { } value ? [value] : [];
+        public void Upsert(string id, IReadOnlyDictionary<string, object?> fields) => record = new(id, fields);
+        public void Delete(string id) => record = null;
+    }
+
+    internal sealed class TestProperties(bool canProtect = true) : IEncryptedPropertyService
+    {
+        private object? plaintext;
+
+        public IEncryptedPropertyService ApplicationData => this;
+
+        public bool IsPropertyEncrypted(object? value) => Equals(value, "protected-value");
+
+        public object? Prepare(string propertyName, object? value)
+        {
+            if (!canProtect)
+            {
+                return value;
+            }
+
+            plaintext = value;
+            return "protected-value";
+        }
+
+        public object? Parse(string propertyName, object? value) => IsPropertyEncrypted(value) ? plaintext : value;
     }
 }
