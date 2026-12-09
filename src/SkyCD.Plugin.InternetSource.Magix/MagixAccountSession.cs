@@ -10,7 +10,7 @@ using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed partial class MagixAccountSession : ILiveSource, IHasSecretProperties, IRemoteCatalogConnectorProvider, IRemoteCatalogConnector
+public sealed partial class MagixAccountSession : ILiveSource, IHasSecretProperties
 {
     private static readonly SemaphoreSlim Gate = new(1);
     private const string Provider = "magix";
@@ -140,8 +140,6 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
             Gate.Release();
         }
     }
-
-    public IReadOnlyList<IRemoteCatalogConnector> Connectors => [this];
 
     public string Scheme => Provider;
     public bool ManagesCredentials => true;

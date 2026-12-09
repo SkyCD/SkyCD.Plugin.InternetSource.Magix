@@ -26,7 +26,7 @@ public sealed class MagixPluginDiscoveryTests
         var session = CreateSession(resolver, online: false);
         Assert.Equal(LiveSourceType.InternetSource, Assert.IsAssignableFrom<ILiveSource>(session).Type);
         Assert.Equal("magix.account", Assert.Single(session.SupportedFolderTypes));
-        Assert.Same(session, Assert.Single(session.Connectors));
+        Assert.Equal("magix", session.Scheme);
         Assert.Empty(assembly.GetCustomAttributes<RequiredPluginAttribute>());
         Assert.Same(resolver.Image, session.Icon);
     }
