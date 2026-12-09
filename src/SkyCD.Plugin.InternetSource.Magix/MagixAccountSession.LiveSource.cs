@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -12,7 +14,6 @@ public sealed partial class MagixAccountSession
 {
     private const string FolderType = "magix.account";
     private const string AccountIdSetting = "skycd.magix_account_id";
-    private MagixSnapshot? pendingAccount;
     private readonly ConcurrentDictionary<string, (ICatalogMediaToken Token, string AccountId)> registered = new(StringComparer.Ordinal);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
@@ -29,14 +30,33 @@ public sealed partial class MagixAccountSession
             return Task.FromResult<PluginConfigurationPage?>(null);
         }
 
-        var useAnotherAccount = new CheckBox { Content = "Sign in with a different MAGIX account" };
-        return Task.FromResult<PluginConfigurationPage?>(new(() => useAnotherAccount, async token =>
+        var existingAccounts = snapshotStore.ReadAccounts(cancellationToken)
+            .Where(snapshot => snapshot.BrowserState is not null)
+            .ToArray();
+        var current = snapshotStore.Read(cancellationToken);
+        var choices = existingAccounts
+            .Select((snapshot, index) => new AccountChoice(snapshot.AccountId,
+                snapshot.AccountEmail ?? $"MAGIX account {index + 1}"))
+            .Append(new AccountChoice(null, "Sign in to a MAGIX account"))
+            .ToArray();
+        var selected = Array.FindIndex(choices, choice => current is not null && choice.Id == current.AccountId);
+        var picker = new ComboBox
+        {
+            Classes = { "source-field" },
+            ItemsSource = choices,
+            SelectedIndex = selected >= 0 ? selected : 0,
+            ItemTemplate = new FuncDataTemplate<AccountChoice>((choice, _) => new TextBlock { Text = choice?.Label }),
+        };
+        AutomationProperties.SetName(picker, "MAGIX account");
+        return Task.FromResult<PluginConfigurationPage?>(new(() => picker, async token =>
         {
             token.ThrowIfCancellationRequested();
-            var current = snapshotStore.Read(token);
-            var connection = current is { BrowserState: not null } && useAnotherAccount.IsChecked != true
-                ? new MagixSignInResult(true, current.AccountId)
-                : await SignInAsync(null, token, stageForNewSource: true);
+            var choice = picker.SelectedItem as AccountChoice;
+            var connection = choice?.Id is { } id
+                ? snapshotStore.Read(token, id) is { BrowserState: not null }
+                    ? new MagixSignInResult(true, id)
+                    : SignInFailure("Select a signed-in MAGIX account.")
+                : await SignInAsync(null, token);
             return connection is { Success: true, AccountId: { } accountId }
                 ? new PluginConfigurationResult
                 {
@@ -46,6 +66,8 @@ public sealed partial class MagixAccountSession
                 : new PluginConfigurationResult { Success = false, Canceled = connection is null, Error = connection?.Error };
         }));
     }
+
+    private sealed record AccountChoice(string? Id, string Label);
 
     public async Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
     {
@@ -59,20 +81,11 @@ public sealed partial class MagixAccountSession
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (pendingAccount is { } pending && pending.AccountId == accountId)
+            snapshot = snapshotStore.Read(cancellationToken, accountId);
+            if (networkAvailability.IsOnline && snapshot is { BrowserState: { } state })
             {
-                snapshotStore.Save(pending, cancellationToken);
-                pendingAccount = null;
-                snapshot = pending;
-            }
-            else
-            {
-                snapshot = snapshotStore.Read(cancellationToken, accountId);
-                if (networkAvailability.IsOnline && snapshot is { BrowserState: { } state })
-                {
-                    snapshot = await RefreshSnapshotAsync(snapshot, state, cancellationToken, selectAccount: false)
-                        .ConfigureAwait(false);
-                }
+                snapshot = await RefreshSnapshotAsync(snapshot, state, cancellationToken, selectAccount: false)
+                    .ConfigureAwait(false);
             }
         }
         finally

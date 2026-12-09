@@ -2,7 +2,7 @@
 
 Import your registered MAGIX products, serial numbers, installers, and manuals from the MAGIX Service Center into a SkyCD catalog.
 
-Install MAGIX Internet Source from the SkyCD marketplace. Enable the plugin, then open Add to list → From Internet → MAGIX and sign in. The plugin opens an isolated sign-in window and protects the saved session with the catalog password. Add the account to a catalog as an internet source to import its products. Existing catalog folders and locally saved sessions remain usable on the same SkyCD installation.
+Install and enable MAGIX Internet Source from the SkyCD marketplace. In **Add to List → From Internet → MAGIX**, select a saved account or sign in with another one. The plugin protects the saved browser session with the catalog password. The catalog folder stores the account identifier and imports the products for that account.
 
 ## Development
 

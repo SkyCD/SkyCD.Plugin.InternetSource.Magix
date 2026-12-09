@@ -36,6 +36,17 @@ internal sealed class MagixSnapshotStore(IPluginDatabaseService storage, IEncryp
         return accountId is null || legacy?.AccountId == accountId ? legacy : null;
     }
 
+    public IReadOnlyList<MagixSnapshot> ReadAccounts(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return storage.OpenCollection(CollectionName).GetAll()
+            .Select(record => Decode(record.Fields.GetValueOrDefault(SnapshotKey)))
+            .OfType<MagixSnapshot>()
+            .GroupBy(snapshot => snapshot.AccountId, StringComparer.Ordinal)
+            .Select(group => group.MaxBy(snapshot => snapshot.SyncedAt)!)
+            .ToArray();
+    }
+
     private MagixSnapshot? Decode(object? value)
     {
         if (value is null)

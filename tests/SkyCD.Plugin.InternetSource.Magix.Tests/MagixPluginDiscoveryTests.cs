@@ -46,6 +46,40 @@ public sealed class MagixPluginDiscoveryTests
     }
 
     [Fact]
+    public async Task SetupCanReuseAnotherSavedAccountWithoutCopyingCredentialsToTheCatalog()
+    {
+        var storage = new MagixSnapshotStoreTests.TestStorage();
+        var protection = new MagixSnapshotStoreTests.TestProperties();
+        var store = new MagixSnapshotStore(storage, protection);
+        var first = Guid.NewGuid().ToString("N");
+        var second = Guid.NewGuid().ToString("N");
+        var signedOut = Guid.NewGuid().ToString("N");
+        store.Save(new MagixSnapshot(first, "first", "private browser state", DateTimeOffset.UtcNow, [],
+            AccountEmail: "first@example.test"), CancellationToken.None);
+        store.Save(new MagixSnapshot(second, "second", "another browser state", DateTimeOffset.UtcNow, [],
+            AccountEmail: "second@example.test"), CancellationToken.None);
+        store.Save(new MagixSnapshot(signedOut, "signed-out", null, DateTimeOffset.UtcNow, []),
+            CancellationToken.None, selectAccount: false);
+        var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
+            storage, protection, new TestCatalog());
+        using var page = Assert.IsType<SkyCD.SDK.Capabilities.Configuration.PluginConfigurationPage>(
+            await session.GetFormFieldsForCreateAsync("magix.account", null, null));
+        var picker = Assert.IsType<Avalonia.Controls.ComboBox>(page.Content);
+        Assert.Equal(3, picker.ItemCount);
+        Assert.Equal(second, (await page.AcceptAsync()).Settings["skycd.magix_account_id"]);
+
+        var selected = picker.SelectedIndex;
+        picker.SelectedIndex = selected == 0 ? 1 : 0;
+        var result = await page.AcceptAsync();
+
+        Assert.True(result.Success);
+        var setting = Assert.Single(result.Settings);
+        Assert.Equal("skycd.magix_account_id", setting.Key);
+        Assert.Equal(first, setting.Value);
+        Assert.Equal(second, store.Read(CancellationToken.None)?.AccountId);
+    }
+
+    [Fact]
     public async Task RegistrationUsesSavedProductsAndDeletesOnlyStaleRecordsFromTheSourceFolder()
     {
         var storage = new MagixSnapshotStoreTests.TestStorage();

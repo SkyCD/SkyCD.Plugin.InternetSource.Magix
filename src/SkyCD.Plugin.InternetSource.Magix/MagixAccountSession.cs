@@ -52,8 +52,7 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
         }
     }
 
-    private async Task<MagixSignInResult?> SignInAsync(string? requestedAccount, CancellationToken cancellationToken,
-        bool stageForNewSource = false)
+    private async Task<MagixSignInResult?> SignInAsync(string? requestedAccount, CancellationToken cancellationToken)
     {
         await Gate.WaitAsync(cancellationToken);
         try
@@ -83,7 +82,10 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
 
             try
             {
-                var previous = snapshotStore.Read(cancellationToken, requestedAccount);
+                var previous = requestedAccount is null
+                    ? snapshotStore.ReadAccounts(cancellationToken).FirstOrDefault(snapshot =>
+                        string.Equals(snapshot.AccountFingerprint, signedIn.Fingerprint, StringComparison.Ordinal))
+                    : snapshotStore.Read(cancellationToken, requestedAccount);
                 if (requestedAccount is not null && previous is not null &&
                     !string.Equals(previous.AccountFingerprint, signedIn.Fingerprint, StringComparison.Ordinal))
                 {
@@ -95,14 +97,7 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
                     : Guid.NewGuid().ToString("N"));
                 var snapshot = new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
                     DateTimeOffset.UtcNow, signedIn.Names, signedIn.Products, signedIn.Email);
-                if (stageForNewSource)
-                {
-                    pendingAccount = snapshot;
-                }
-                else
-                {
-                    snapshotStore.Save(snapshot, cancellationToken);
-                }
+                snapshotStore.Save(snapshot, cancellationToken);
                 return new MagixSignInResult(true, id);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
