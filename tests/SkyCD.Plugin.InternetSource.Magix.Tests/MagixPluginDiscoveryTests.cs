@@ -161,11 +161,42 @@ public sealed class MagixPluginDiscoveryTests
         Assert.Empty(catalog.Deletions);
     }
 
+    [Fact]
+    public async Task RefreshingASignedOutFolderOnlyOpensSignInWithConsent()
+    {
+        var storage = new MagixSnapshotStoreTests.TestStorage();
+        var protection = new MagixSnapshotStoreTests.TestProperties();
+        var accountId = Guid.NewGuid().ToString("N");
+        new MagixSnapshotStore(storage, protection).Save(
+            new MagixSnapshot(accountId, "existing", null, DateTimeOffset.UtcNow, []), default);
+        var confirm = new TestDialogs();
+        var catalog = new TestCatalog();
+        var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
+            storage, protection, catalog, confirm);
+        await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        {
+            Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = accountId }
+        }, new TestMediaToken(), default);
+
+        await session.ExecuteMenuCommandAsync("magix.source.refresh",
+            new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } });
+
+        Assert.Equal(1, confirm.Questions);
+        Assert.Empty(catalog.Upserts);
+        Assert.Empty(catalog.Deletions);
+    }
+
     private sealed class TestDialogs : IHostDialogService
     {
         public QuestionResult Answer { get; set; } = QuestionResult.No;
 
-        public Task<QuestionResult> AskAsync(QuestionRequest request) => Task.FromResult(Answer);
+        public int Questions { get; private set; }
+
+        public Task<QuestionResult> AskAsync(QuestionRequest request)
+        {
+            Questions++;
+            return Task.FromResult(Answer);
+        }
 
         public Task<QuestionResult> ShowAsync(string title, int width, int height,
             Func<Action<QuestionResult>, object> createContent) => throw new NotSupportedException();

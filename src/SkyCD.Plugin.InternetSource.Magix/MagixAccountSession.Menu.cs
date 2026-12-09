@@ -43,10 +43,32 @@ public sealed partial class MagixAccountSession
             {
                 await RefreshRegisteredFolderAsync(folderId, registration.AccountId, registration.Token, cancellationToken);
             }
-            catch (RemoteAuthenticationException) when (context.HostApi is { } host)
+            catch (RemoteAuthenticationException)
             {
-                await host.NotifyAsync(Text("message.magix.sign_in_required",
-                    "Sign in to this MAGIX account before refreshing its products."), cancellationToken);
+                if (dialogs is null || await dialogs.AskAsync(new QuestionRequest(
+                        Text("dialog.magix.reconnect.title", "Reconnect MAGIX"),
+                        Text("dialog.magix.reconnect.question", "Sign in to the account that supplies this folder?"),
+                        QuestionButtons.YesNo)) != QuestionResult.Yes)
+                {
+                    return;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!registered.TryGetValue(folderId, out var active) || !ReferenceEquals(active.Token, registration.Token))
+                {
+                    return;
+                }
+
+                var signIn = await SignInAsync(registration.AccountId, cancellationToken);
+                if (signIn?.Success == true &&
+                    snapshotStore.Read(cancellationToken, registration.AccountId) is { BrowserState: not null, ProductDetails: { } products })
+                {
+                    await PublishProductsAsync(folderId, registration.AccountId, products, registration.Token, cancellationToken);
+                }
+                else if (signIn?.Error is { } error && context.HostApi is { } host)
+                {
+                    await host.NotifyAsync(error, cancellationToken);
+                }
             }
             return;
         }
