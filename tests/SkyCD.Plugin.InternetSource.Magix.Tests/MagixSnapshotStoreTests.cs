@@ -72,7 +72,7 @@ public sealed class MagixSnapshotStoreTests
         Assert.Equal("renewed-cookie", store.Read(default, "first")?.BrowserState);
     }
 
-    internal sealed class TestStorage : IPluginDocumentService, IPluginCollection
+    internal sealed class TestStorage : IPluginDatabaseService, IPluginCollection
     {
         private readonly Dictionary<string, PluginDocumentRecord> records = new();
 

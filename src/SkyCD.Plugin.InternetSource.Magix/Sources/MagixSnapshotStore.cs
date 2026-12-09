@@ -7,7 +7,7 @@ using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
-internal sealed class MagixSnapshotStore(IPluginDocumentService storage, IEncryptedPropertyService protection)
+internal sealed class MagixSnapshotStore(IPluginDatabaseService storage, IEncryptedPropertyService protection)
 {
     private const string CollectionName = "account";
     private const string RecordId = "current";

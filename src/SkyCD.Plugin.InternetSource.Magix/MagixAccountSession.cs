@@ -24,7 +24,7 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
     private readonly MagixSnapshotStore snapshotStore;
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
-        IPluginDocumentService storage, IEncryptedPropertyService protectedProperties)
+        IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
