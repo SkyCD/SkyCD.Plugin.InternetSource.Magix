@@ -1,8 +1,13 @@
 using System;
 using System.Reflection;
+using System.Collections.Generic;
+using SkyCD.Plugin.InternetSource.Magix.Models;
+using SkyCD.Plugin.InternetSource.Magix.Sources;
+using System.Threading;
+using SkyCD.SDK.Capabilities.Catalog;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.SDK.Services;
 using Xunit;
@@ -12,14 +17,15 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 public sealed class MagixPluginDiscoveryTests
 {
     [Fact]
-    public void AssemblyExposesTheAccountCapabilityAndStablePluginId()
+    public void AssemblyExposesTheLiveSourceCapabilityAndStablePluginId()
     {
         var assembly = typeof(MagixAccountSession).Assembly;
         Assert.Equal("SkyCD.Plugin.InternetSource.Magix", assembly.GetCustomAttribute<PluginIdAttribute>()?.Id);
         Assert.Contains("SkyCD.Plugin.Icon.ico", assembly.GetManifestResourceNames());
         var resolver = new TestIconResolver();
         var session = CreateSession(resolver, online: false);
-        Assert.IsAssignableFrom<IAccountSession>(session);
+        Assert.Equal(LiveSourceType.InternetSource, Assert.IsAssignableFrom<ILiveSource>(session).Type);
+        Assert.Equal("magix.account", Assert.Single(session.SupportedFolderTypes));
         Assert.Same(session, Assert.Single(session.Connectors));
         Assert.Empty(assembly.GetCustomAttributes<RequiredPluginAttribute>());
         Assert.Same(resolver.Image, session.Icon);
@@ -39,6 +45,40 @@ public sealed class MagixPluginDiscoveryTests
     }
 
     [Fact]
+    public async Task RegistrationUsesSavedProductsAndDeletesOnlyStaleRecordsFromTheSourceFolder()
+    {
+        var storage = new MagixSnapshotStoreTests.TestStorage();
+        var protection = new MagixSnapshotStoreTests.TestProperties();
+        var store = new MagixSnapshotStore(storage, protection);
+        var accountId = Guid.NewGuid().ToString("N");
+        store.Save(new MagixSnapshot(accountId, "account", "protected browser state", DateTimeOffset.UtcNow,
+            ["Music Maker"], [new MagixProductDetails("Music Maker", null, [])]), CancellationToken.None);
+        var catalog = new TestCatalog();
+        var old = new CatalogRecord("old", "Old product", CatalogRecordKind.File)
+        {
+            ParentId = "magix-folder",
+            Properties = new Dictionary<string, object?> { ["AccountProvider"] = "magix", ["AccountRecordId"] = "stale" },
+        };
+        catalog.Records.Add(old);
+        catalog.Records.Add(old with { Id = "unrelated", ParentId = "other-folder" });
+        var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
+            storage, protection, catalog);
+        var token = new TestMediaToken();
+
+        await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        {
+            Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = accountId },
+        }, token, CancellationToken.None);
+
+        Assert.Collection(catalog.Upserts, update =>
+        {
+            Assert.Same(token, update.Token);
+            Assert.Equal("Music Maker.exe", update.Record.Name);
+        });
+        Assert.Equal((token, "stale"), Assert.Single(catalog.Deletions));
+    }
+
+    [Fact]
     public void MissingPluginCredentialsRaiseSignInFailure()
     {
         var session = CreateSession(new TestIconResolver(), online: true);
@@ -54,7 +94,45 @@ public sealed class MagixPluginDiscoveryTests
 
     private static MagixAccountSession CreateSession(TestIconResolver resolver, bool online) =>
         new(resolver, new TestNetworkAvailability(online), new MagixSnapshotStoreTests.TestStorage(),
-            new MagixSnapshotStoreTests.TestProperties());
+            new MagixSnapshotStoreTests.TestProperties(), new TestCatalog());
+
+    private sealed class TestMediaToken : ICatalogMediaToken;
+
+    private sealed class TestCatalog : ICatalogService
+    {
+        public List<CatalogRecord> Records { get; } = [];
+        public List<(ICatalogMediaToken Token, CatalogRecord Record)> Upserts { get; } = [];
+        public List<(ICatalogMediaToken Token, string RecordId)> Deletions { get; } = [];
+        public string? OpenedCatalogPath => null;
+
+        public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.CompletedTask;
+            foreach (var record in Records)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return record;
+            }
+        }
+
+        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+            CancellationToken cancellationToken = default)
+        {
+            Upserts.Add((token, record));
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+            CancellationToken cancellationToken = default)
+        {
+            Deletions.Add((token, sourceRecordId));
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class TestNetworkAvailability(bool isOnline) : INetworkAvailability
     {

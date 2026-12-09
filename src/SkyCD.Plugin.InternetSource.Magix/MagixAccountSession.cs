@@ -4,36 +4,38 @@ using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties, IRemoteCatalogConnectorProvider, IRemoteCatalogConnector
+public sealed partial class MagixAccountSession : ILiveSource, IHasSecretProperties, IRemoteCatalogConnectorProvider, IRemoteCatalogConnector
 {
     private static readonly SemaphoreSlim Gate = new(1);
     private const string Provider = "magix";
 
     private const string SessionProperty = "skycd.magix_session";
 
-    public string[] SecretPropertiesNames => [SessionProperty];
+    public string[] SecretPropertiesNames => [SessionProperty, "Serial number"];
 
     private readonly IPluginIconResolver iconResolver;
     private readonly INetworkAvailability networkAvailability;
     private readonly MagixSnapshotStore snapshotStore;
+    private readonly ICatalogService catalog;
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
-        IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties)
+        IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogService catalog)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
+        this.catalog = catalog;
         snapshotStore = new MagixSnapshotStore(storage, protectedProperties);
     }
 
     public object Icon => iconResolver.ResolvePluginIcon<MagixAccountSession>();
 
-    public async Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default) =>
+    internal async Task<MagixSignInResult> ConnectAsync(CancellationToken cancellationToken = default) =>
         await SignInAsync(null, cancellationToken) ?? SignInFailure("MAGIX sign-in is required.");
 
     public async Task RequestCredentialsAsync(RemoteLocation location, CancellationToken cancellationToken)
@@ -50,7 +52,8 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
         }
     }
 
-    private async Task<AccountConnectionResult?> SignInAsync(string? requestedAccount, CancellationToken cancellationToken)
+    private async Task<MagixSignInResult?> SignInAsync(string? requestedAccount, CancellationToken cancellationToken,
+        bool stageForNewSource = false)
     {
         await Gate.WaitAsync(cancellationToken);
         try
@@ -90,9 +93,17 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
                 var id = requestedAccount ?? (previous?.AccountFingerprint == signedIn.Fingerprint
                     ? previous.AccountId
                     : Guid.NewGuid().ToString("N"));
-                snapshotStore.Save(new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
-                    DateTimeOffset.UtcNow, signedIn.Names, signedIn.Products, signedIn.Email), cancellationToken);
-                return new AccountConnectionResult { Success = true, AccountId = id };
+                var snapshot = new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
+                    DateTimeOffset.UtcNow, signedIn.Names, signedIn.Products, signedIn.Email);
+                if (stageForNewSource)
+                {
+                    pendingAccount = snapshot;
+                }
+                else
+                {
+                    snapshotStore.Save(snapshot, cancellationToken);
+                }
+                return new MagixSignInResult(true, id);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -106,47 +117,9 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
         }
     }
 
-    private static AccountConnectionResult SignInFailure(string message) => new()
-    {
-        Success = false,
-        Error = message
-    };
+    private static MagixSignInResult SignInFailure(string message) => new(false, Error: message);
 
-    public async Task<AccountSessionStatus> GetStatusAsync(CancellationToken cancellationToken = default)
-    {
-        await Gate.WaitAsync(cancellationToken);
-        MagixSnapshot? snapshot;
-        try
-        {
-            snapshot = snapshotStore.Read(cancellationToken);
-        }
-        finally
-        {
-            Gate.Release();
-        }
-
-        return BuildStatus(snapshot);
-    }
-
-    private static AccountSessionStatus BuildStatus(MagixSnapshot? snapshot) =>
-        new()
-        {
-            ProviderId = Provider,
-            DisplayName = "MAGIX",
-            AccountId = snapshot?.AccountId ?? string.Empty,
-            AccountEmail = snapshot is null ? null : snapshot.AccountEmail ?? "MAGIX Service Center",
-            IsConnected = snapshot?.BrowserState is not null,
-            LastSyncedUtc = snapshot?.SyncedAt,
-            Products = snapshot?.ProductNames.Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(name => new AccountOwnedProduct
-                {
-                    Id = MagixRemoteSession.RecordId(name),
-                    Product = name,
-                    Status = "active"
-                }).ToArray() ?? []
-        };
-
-    public async Task SyncAsync(CancellationToken cancellationToken = default)
+    internal async Task SyncAsync(CancellationToken cancellationToken = default)
     {
         await Gate.WaitAsync(cancellationToken);
         try
@@ -254,7 +227,7 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
         return next;
     }
 
-    public async Task SignOutAsync(CancellationToken cancellationToken = default)
+    internal async Task SignOutAsync(CancellationToken cancellationToken = default)
     {
         await Gate.WaitAsync(cancellationToken);
         try
