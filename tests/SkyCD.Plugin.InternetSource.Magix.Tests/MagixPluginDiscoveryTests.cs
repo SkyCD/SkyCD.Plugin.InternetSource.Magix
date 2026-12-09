@@ -73,9 +73,9 @@ public sealed class MagixPluginDiscoveryTests
         var result = await page.AcceptAsync();
 
         Assert.True(result.Success);
-        var setting = Assert.Single(result.Settings);
-        Assert.Equal("skycd.magix_account_id", setting.Key);
-        Assert.Equal(first, setting.Value);
+        Assert.Equal(2, result.Settings.Count);
+        Assert.Equal(first, result.Settings["skycd.magix_account_id"]);
+        Assert.Equal(bool.TrueString, result.Settings["skycd.remote_sync_enabled"]);
         Assert.Equal(second, store.Read(CancellationToken.None)?.AccountId);
     }
 

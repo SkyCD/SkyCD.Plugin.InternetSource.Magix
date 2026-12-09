@@ -13,6 +13,7 @@ namespace SkyCD.Plugin.InternetSource.Magix;
 public sealed partial class MagixAccountSession
 {
     private const string FolderType = "magix.account";
+    private const string AutomaticSyncSetting = "skycd.remote_sync_enabled";
     private const string AccountIdSetting = "skycd.magix_account_id";
     private readonly ConcurrentDictionary<string, (ICatalogMediaToken Token, string AccountId)> registered = new(StringComparer.Ordinal);
 
@@ -61,7 +62,11 @@ public sealed partial class MagixAccountSession
                 ? new PluginConfigurationResult
                 {
                     Success = true,
-                    Settings = new Dictionary<string, string?> { [AccountIdSetting] = accountId },
+                    Settings = new Dictionary<string, string?>
+                    {
+                        [AccountIdSetting] = accountId,
+                        [AutomaticSyncSetting] = bool.TrueString,
+                    },
                 }
                 : new PluginConfigurationResult { Success = false, Canceled = connection is null, Error = connection?.Error };
         }));
