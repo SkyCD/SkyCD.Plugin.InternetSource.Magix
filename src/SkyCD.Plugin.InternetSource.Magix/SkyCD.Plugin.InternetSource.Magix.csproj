@@ -18,6 +18,7 @@
         <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" PrivateAssets="all" />
         <InternalsVisibleTo Include="SkyCD.Plugin.InternetSource.Magix.Tests" />
+        <EmbeddedResource Include="Translations/*.yaml" />
         <EmbeddedResource Include="Assets/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico" />
         <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="" />
     </ItemGroup>

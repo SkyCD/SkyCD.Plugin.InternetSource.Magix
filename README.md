@@ -4,6 +4,8 @@ Import your registered MAGIX products, serial numbers, installers, and manuals f
 
 Install and enable MAGIX Internet Source from the SkyCD marketplace. In **Add to List → From Internet → MAGIX**, select a saved account or sign in with another one. The plugin protects the saved browser session with the catalog password. The catalog folder stores the account identifier and imports the products for that account.
 
+To manage an existing folder, select it in the catalog and use **Tools → Refresh MAGIX products** or **Tools → Sign out of MAGIX**. Signing out clears that account's saved session. Previously imported entries remain in the catalog.
+
 ## Development
 
 Build and test with the .NET 10 SDK:

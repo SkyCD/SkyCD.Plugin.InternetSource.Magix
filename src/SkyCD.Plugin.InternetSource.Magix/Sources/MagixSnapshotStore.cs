@@ -83,6 +83,4 @@ internal sealed class MagixSnapshotStore(IPluginDatabaseService storage, IEncryp
             collection.Upsert(RecordId, new Dictionary<string, object?> { [SelectedAccountKey] = snapshot.AccountId });
         }
     }
-
-    public void Delete() => storage.OpenCollection(CollectionName).Upsert(RecordId, new Dictionary<string, object?>());
 }

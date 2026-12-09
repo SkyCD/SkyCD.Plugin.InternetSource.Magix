@@ -11,6 +11,8 @@ using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Capabilities.Ui;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Tests;
@@ -39,7 +41,6 @@ public sealed class MagixPluginDiscoveryTests
         var result = await session.ConnectAsync();
         Assert.False(result.Success);
         Assert.Contains("offline", result.Error);
-        await Assert.ThrowsAsync<RemoteConnectionException>(() => session.SyncAsync());
         var location = Location();
         Assert.Throws<RemoteConnectionException>(() => session.Connect(location, default));
         await Assert.ThrowsAsync<RemoteAuthenticationException>(() => session.RequestCredentialsAsync(location, default));
@@ -118,6 +119,56 @@ public sealed class MagixPluginDiscoveryTests
         await session.UnregisterAsync(token, CancellationToken.None);
         await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
             files.CopyFileToAsync("/magix-folder/stale", destination, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task MenuSignOutClearsOnlyTheSelectedAccountsCredentialsAfterConfirmation()
+    {
+        var storage = new MagixSnapshotStoreTests.TestStorage();
+        var protection = new MagixSnapshotStoreTests.TestProperties();
+        var store = new MagixSnapshotStore(storage, protection);
+        var selected = Guid.NewGuid().ToString("N");
+        var other = Guid.NewGuid().ToString("N");
+        var products = new[] { new MagixProductDetails("Music Maker", null, []) };
+        store.Save(new MagixSnapshot(selected, "first", "private browser state", DateTimeOffset.UtcNow,
+            ["Music Maker"], products), default);
+        store.Save(new MagixSnapshot(other, "other", "different browser state", DateTimeOffset.UtcNow, []), default);
+        var catalog = new TestCatalog();
+        var confirm = new TestDialogs();
+        var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
+            storage, protection, catalog, confirm);
+        await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        {
+            Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = selected }
+        }, new TestMediaToken(), default);
+        var context = new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } };
+
+        await Assert.ThrowsAsync<RemoteConnectionException>(() =>
+            session.ExecuteMenuCommandAsync("magix.source.refresh", context));
+        Assert.Single(catalog.Upserts);
+        Assert.Empty(catalog.Deletions);
+        await session.ExecuteMenuCommandAsync("magix.source.sign_out", context);
+        Assert.NotNull(store.Read(default, selected)?.BrowserState);
+
+        confirm.Answer = QuestionResult.Yes;
+        await session.ExecuteMenuCommandAsync("magix.source.sign_out", context);
+
+        var snapshot = Assert.IsType<MagixSnapshot>(store.Read(default, selected));
+        Assert.Null(snapshot.BrowserState);
+        Assert.Null(snapshot.ProductDetails);
+        Assert.Equal("different browser state", store.Read(default, other)?.BrowserState);
+        Assert.Equal(other, store.Read(default)?.AccountId);
+        Assert.Empty(catalog.Deletions);
+    }
+
+    private sealed class TestDialogs : IHostDialogService
+    {
+        public QuestionResult Answer { get; set; } = QuestionResult.No;
+
+        public Task<QuestionResult> AskAsync(QuestionRequest request) => Task.FromResult(Answer);
+
+        public Task<QuestionResult> ShowAsync(string title, int width, int height,
+            Func<Action<QuestionResult>, object> createContent) => throw new NotSupportedException();
     }
 
     [Fact]

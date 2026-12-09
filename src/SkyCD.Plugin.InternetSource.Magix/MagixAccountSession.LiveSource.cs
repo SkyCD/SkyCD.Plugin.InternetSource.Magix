@@ -98,11 +98,18 @@ public sealed partial class MagixAccountSession
             Gate.Release();
         }
 
-        if (snapshot?.ProductDetails is not { } products)
+        if (snapshot?.ProductDetails is { } products)
         {
-            return;
+            await PublishProductsAsync(folder.Id, accountId, products, token, cancellationToken).ConfigureAwait(false);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        registered[folder.Id] = (token, accountId);
+    }
+
+    private async Task PublishProductsAsync(string folderId, string accountId, MagixProductDetails[] products,
+        ICatalogMediaToken token, CancellationToken cancellationToken)
+    {
         using var session = new MagixRemoteSession("/" + accountId, products);
         var records = session.ListDirectory("/" + accountId);
         var activeIds = new HashSet<string>(StringComparer.Ordinal);
@@ -113,7 +120,7 @@ public sealed partial class MagixAccountSession
                 continue;
             }
 
-            var transferPath = "/" + folder.Id + "/" + recordId;
+            var transferPath = "/" + folderId + "/" + recordId;
             activeIds.Add(transferPath);
             await catalog.UpsertAsync(token,
                 new CatalogRecord(transferPath, record.Name, CatalogRecordKind.File) { Properties = record.Properties },
@@ -122,11 +129,11 @@ public sealed partial class MagixAccountSession
 
         await foreach (var record in catalog.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
         {
-            if (record.ParentId == folder.Id &&
+            if (record.ParentId == folderId &&
                 record.Properties.GetValueOrDefault("AccountProvider") is "magix" &&
                 record.Properties.GetValueOrDefault("AccountRecordId") is string recordId)
             {
-                var transferPath = "/" + folder.Id + "/" + recordId;
+                var transferPath = "/" + folderId + "/" + recordId;
                 if (!activeIds.Contains(transferPath))
                 {
                     await catalog.DeleteAsync(token, transferPath, cancellationToken).ConfigureAwait(false);
@@ -135,7 +142,6 @@ public sealed partial class MagixAccountSession
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        registered[folder.Id] = (token, accountId);
     }
 
     public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)

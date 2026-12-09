@@ -13,7 +13,7 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 public sealed class MagixSnapshotStoreTests
 {
     [Fact]
-    public void SnapshotIsSavedAsAProtectedPropertyAndCanBeDeselected()
+    public void SnapshotIsSavedAsAProtectedProperty()
     {
         var storage = new TestStorage();
         var protection = new TestProperties();
@@ -28,9 +28,6 @@ public sealed class MagixSnapshotStoreTests
         var snapshot = Assert.IsType<MagixSnapshot>(reopened.Read(default));
         Assert.Equal(expected.BrowserState, snapshot.BrowserState);
         Assert.Equal(expected.ProductNames, snapshot.ProductNames);
-
-        reopened.Delete();
-        Assert.Null(reopened.Read(default));
     }
 
     [Fact]

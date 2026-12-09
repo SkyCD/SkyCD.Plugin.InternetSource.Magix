@@ -2,15 +2,18 @@ using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Capabilities.Ui;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed partial class MagixAccountSession : ILiveSource, IHasSecretProperties, IRemoteCatalogFileSession
+public sealed partial class MagixAccountSession : ILiveSource, IHasSecretProperties, IRemoteCatalogFileSession, IMenuPluginCapability, ILocalizationPluginCapability
 {
     private static readonly SemaphoreSlim Gate = new(1);
     private const string Provider = "magix";
@@ -23,15 +26,27 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
     private readonly INetworkAvailability networkAvailability;
     private readonly MagixSnapshotStore snapshotStore;
     private readonly ICatalogService catalog;
+    private readonly IHostDialogService? dialogs;
+    private readonly ITranslationProvider? translations;
+    private static readonly EmbeddedTranslationCatalog Catalogs =
+        new(typeof(MagixAccountSession).Assembly, "SkyCD.Plugin.InternetSource.Magix.Translations.");
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
-        IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogService catalog)
+        IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogService catalog,
+        IHostDialogService? dialogs = null, ITranslationProvider? translations = null)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
         this.catalog = catalog;
+        this.dialogs = dialogs;
+        this.translations = translations;
         snapshotStore = new MagixSnapshotStore(storage, protectedProperties);
     }
+
+    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
+
+    private string Text(string key, string fallback) =>
+        translations?.Get(key) is { } localized && localized != key ? localized : fallback;
 
     public object Icon => iconResolver.ResolvePluginIcon<MagixAccountSession>();
 
@@ -113,28 +128,6 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
     }
 
     private static MagixSignInResult SignInFailure(string message) => new(false, Error: message);
-
-    internal async Task SyncAsync(CancellationToken cancellationToken = default)
-    {
-        await Gate.WaitAsync(cancellationToken);
-        try
-        {
-            if (!networkAvailability.IsOnline)
-            {
-                throw new RemoteConnectionException(Provider, "MAGIX Service Center");
-            }
-            if (snapshotStore.Read(cancellationToken) is not { BrowserState: { } state } snapshot)
-            {
-                return;
-            }
-
-            await RefreshSnapshotAsync(snapshot, state, cancellationToken, selectAccount: true);
-        }
-        finally
-        {
-            Gate.Release();
-        }
-    }
 
     public string Scheme => Provider;
     public bool ManagesCredentials => true;
@@ -220,12 +213,12 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
         return next;
     }
 
-    internal async Task SignOutAsync(CancellationToken cancellationToken = default)
+    private async Task SignOutAsync(string accountId, CancellationToken cancellationToken)
     {
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            if (snapshotStore.Read(cancellationToken) is { } snapshot)
+            if (snapshotStore.Read(cancellationToken, accountId) is { } snapshot)
             {
                 snapshotStore.Save(snapshot with
                 {
@@ -233,11 +226,7 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
                     ProductDetails = null,
                     ProductNames = [],
                     AccountEmail = null
-                }, cancellationToken);
-            }
-            else
-            {
-                snapshotStore.Delete();
+                }, cancellationToken, selectAccount: false);
             }
         }
         finally
