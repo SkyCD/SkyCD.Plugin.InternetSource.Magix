@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Reflection;
 using System.Collections.Generic;
@@ -75,7 +76,14 @@ public sealed class MagixPluginDiscoveryTests
             Assert.Same(token, update.Token);
             Assert.Equal("Music Maker.exe", update.Record.Name);
         });
-        Assert.Equal((token, "stale"), Assert.Single(catalog.Deletions));
+        Assert.Equal((token, "/magix-folder/stale"), Assert.Single(catalog.Deletions));
+        var files = Assert.IsAssignableFrom<IRemoteCatalogFileSession>(session);
+        using var destination = new MemoryStream();
+        await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
+            files.CopyFileToAsync("/other-folder/stale", destination, CancellationToken.None));
+        await session.UnregisterAsync(token, CancellationToken.None);
+        await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
+            files.CopyFileToAsync("/magix-folder/stale", destination, CancellationToken.None));
     }
 
     [Fact]

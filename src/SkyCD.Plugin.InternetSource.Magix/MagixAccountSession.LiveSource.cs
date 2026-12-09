@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Avalonia.Controls;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
@@ -12,6 +13,7 @@ public sealed partial class MagixAccountSession
     private const string FolderType = "magix.account";
     private const string AccountIdSetting = "skycd.magix_account_id";
     private MagixSnapshot? pendingAccount;
+    private readonly ConcurrentDictionary<string, (ICatalogMediaToken Token, string AccountId)> registered = new(StringComparer.Ordinal);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
 
@@ -93,9 +95,10 @@ public sealed partial class MagixAccountSession
                 continue;
             }
 
-            activeIds.Add(recordId);
+            var transferPath = "/" + folder.Id + "/" + recordId;
+            activeIds.Add(transferPath);
             await catalog.UpsertAsync(token,
-                new CatalogRecord(recordId, record.Name, CatalogRecordKind.File) { Properties = record.Properties },
+                new CatalogRecord(transferPath, record.Name, CatalogRecordKind.File) { Properties = record.Properties },
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -103,12 +106,30 @@ public sealed partial class MagixAccountSession
         {
             if (record.ParentId == folder.Id &&
                 record.Properties.GetValueOrDefault("AccountProvider") is "magix" &&
-                record.Properties.GetValueOrDefault("AccountRecordId") is string recordId && !activeIds.Contains(recordId))
+                record.Properties.GetValueOrDefault("AccountRecordId") is string recordId)
             {
-                await catalog.DeleteAsync(token, recordId, cancellationToken).ConfigureAwait(false);
+                var transferPath = "/" + folder.Id + "/" + recordId;
+                if (!activeIds.Contains(transferPath))
+                {
+                    await catalog.DeleteAsync(token, transferPath, cancellationToken).ConfigureAwait(false);
+                }
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        registered[folder.Id] = (token, accountId);
     }
 
-    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
+    {
+        foreach (var registration in registered)
+        {
+            if (ReferenceEquals(registration.Value.Token, token))
+            {
+                registered.TryRemove(registration);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
 }
