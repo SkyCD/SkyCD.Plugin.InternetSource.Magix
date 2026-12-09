@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System;
 using System.Collections.Generic;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
@@ -71,7 +72,7 @@ public sealed class MagixSnapshotStoreTests
         Assert.Equal("renewed-cookie", store.Read(default, "first")?.BrowserState);
     }
 
-    internal sealed class TestStorage : IPluginDataStorage, IPluginCollection
+    internal sealed class TestStorage : IPluginDocumentService, IPluginCollection
     {
         private readonly Dictionary<string, PluginDocumentRecord> records = new();
 

@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System.Text.Json;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
@@ -6,7 +7,7 @@ using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
-internal sealed class MagixSnapshotStore(IPluginDataStorage storage, IEncryptedPropertyService protection)
+internal sealed class MagixSnapshotStore(IPluginDocumentService storage, IEncryptedPropertyService protection)
 {
     private const string CollectionName = "account";
     private const string RecordId = "current";
