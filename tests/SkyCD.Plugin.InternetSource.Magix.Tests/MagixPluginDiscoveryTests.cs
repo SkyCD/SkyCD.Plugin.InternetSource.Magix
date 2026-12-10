@@ -110,6 +110,9 @@ public sealed class MagixPluginDiscoveryTests
         {
             Assert.Same(token, update.Token);
             Assert.Equal("Music Maker.exe", update.Record.Name);
+            Assert.Equal("magix:license:music-maker", update.Record.Properties["AccountRecordId"]);
+            Assert.Equal("magix", update.Record.Properties["AccountProvider"]);
+            Assert.Equal("Music Maker", update.Record.Properties["AccountProduct"]);
         });
         Assert.Equal((token, "/magix-folder/stale"), Assert.Single(catalog.Deletions));
         var files = Assert.IsAssignableFrom<IRemoteCatalogFileSession>(session);

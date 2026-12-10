@@ -9,6 +9,12 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 
 public sealed class MagixRemoteSessionTests
 {
+    [Theory]
+    [InlineData("  Video ++ Pro – Édition  ", "magix:license:video-pro-édition")]
+    [InlineData(" +! ", "magix:license:unnamed")]
+    public void ProductRecordIdKeepsTheOriginalNormalization(string product, string expected) =>
+        Assert.Equal(expected, MagixRemoteSession.RecordId(product));
+
     [Fact]
     public void ListsInstallerAndManualWithStableSourcePaths()
     {
