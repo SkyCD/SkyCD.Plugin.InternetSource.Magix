@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System;
 using System.Collections.Generic;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
@@ -12,7 +13,7 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 public sealed class MagixSnapshotStoreTests
 {
     [Fact]
-    public void SnapshotIsSavedAsAProtectedPropertyAndCanBeDeselected()
+    public void SnapshotIsSavedAsAProtectedProperty()
     {
         var storage = new TestStorage();
         var protection = new TestProperties();
@@ -27,9 +28,6 @@ public sealed class MagixSnapshotStoreTests
         var snapshot = Assert.IsType<MagixSnapshot>(reopened.Read(default));
         Assert.Equal(expected.BrowserState, snapshot.BrowserState);
         Assert.Equal(expected.ProductNames, snapshot.ProductNames);
-
-        reopened.Delete();
-        Assert.Null(reopened.Read(default));
     }
 
     [Fact]
@@ -71,7 +69,7 @@ public sealed class MagixSnapshotStoreTests
         Assert.Equal("renewed-cookie", store.Read(default, "first")?.BrowserState);
     }
 
-    internal sealed class TestStorage : IPluginDataStorage, IPluginCollection
+    internal sealed class TestStorage : IPluginDatabaseService, IPluginCollection
     {
         private readonly Dictionary<string, PluginDocumentRecord> records = new();
 

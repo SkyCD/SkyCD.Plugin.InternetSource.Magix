@@ -1,0 +1,16 @@
+menu:
+  tools:
+    magix:
+      refresh: "Refresh MAGIX products"
+      sign_out: "Sign out of MAGIX"
+dialog:
+  magix:
+    reconnect:
+      title: "Reconnect MAGIX"
+      question: "Sign in to the account that supplies this folder?"
+    sign_out:
+      title: "Sign out of MAGIX"
+      question: "Sign out of the selected account? Imported catalog entries will remain."
+message:
+  magix:
+    selected_source_required: "Select a MAGIX source folder first."

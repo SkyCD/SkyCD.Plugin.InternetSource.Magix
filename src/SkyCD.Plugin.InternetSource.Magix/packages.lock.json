@@ -19,9 +19,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.41, 3.0.0-alpha.41]",
-        "resolved": "3.0.0-alpha.41",
-        "contentHash": "aLTtAkkcpfEvD5rlbMcUoM0rksk6NuS384+LHrdTIgFxZt8mfXz91IsVaX4FU+0WiiNU1TlkE5UdkLhYry+FzQ=="
+        "requested": "[3.0.0-alpha.52, 3.0.0-alpha.52]",
+        "resolved": "3.0.0-alpha.52",
+        "contentHash": "+U7lVAYFuQYeQqlWdzktHAq79y+F2zy0/e0ZoCS3EmrFybrqydhGiqRK5y6vNfs3TWtZ+P8z1tBGAs5rmTs/7g=="
       },
       "Avalonia": {
         "type": "Transitive",

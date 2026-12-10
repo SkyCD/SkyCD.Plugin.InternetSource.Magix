@@ -1,0 +1,16 @@
+menu:
+  tools:
+    magix:
+      refresh: "Atnaujinti MAGIX produktus"
+      sign_out: "Atsijungti nuo MAGIX"
+dialog:
+  magix:
+    reconnect:
+      title: "Iš naujo prijungti MAGIX"
+      question: "Prisijungti prie paskyros, susietos su šiuo aplanku?"
+    sign_out:
+      title: "Atsijungti nuo MAGIX"
+      question: "Atsijungti nuo pasirinktos paskyros? Importuoti katalogo įrašai liks."
+message:
+  magix:
+    selected_source_required: "Pirmiausia pasirinkite MAGIX šaltinio aplanką."

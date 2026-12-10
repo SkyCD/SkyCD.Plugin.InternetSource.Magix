@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using SkyCD.Plugin.InternetSource.Magix.Models;
-using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
@@ -37,7 +36,13 @@ internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] 
     {
     }
 
-    internal static string RecordId(string product) => AccountNormalization.BuildId("magix", "license", product);
+    internal static string RecordId(string product)
+    {
+        var normalized = new string(product.Trim().ToLowerInvariant()
+            .Select(character => char.IsLetterOrDigit(character) ? character : '-').ToArray());
+        var slug = string.Join("-", normalized.Split('-', StringSplitOptions.RemoveEmptyEntries));
+        return $"magix:license:{(slug.Length == 0 ? "unnamed" : slug)}";
+    }
 
     private static RemoteEntry[] BuildEntries(string rootPath, IEnumerable<MagixProductDetails> products)
     {
@@ -47,7 +52,8 @@ internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] 
             var serial = group.Select(product => product.SerialNumber).FirstOrDefault(value => value is not null);
             var downloads = group.SelectMany(product => product.Downloads).DistinctBy(download => download.Url).ToArray();
             var primary = downloads.FirstOrDefault(download => download.IsInstaller);
-            entries.Add(CreateEntry(rootPath, group.First().Name + ".exe", group.Key, primary?.Url, serial));
+            var productName = group.First().Name;
+            entries.Add(CreateEntry(rootPath, productName + ".exe", group.Key, primary?.Url, serial, productName));
 
             foreach (var asset in downloads.Where(download => download != primary))
             {
@@ -60,9 +66,15 @@ internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] 
         return entries.ToArray();
     }
 
-    private static RemoteEntry CreateEntry(string rootPath, string name, string recordId, Uri? url, string? serial)
+    private static RemoteEntry CreateEntry(string rootPath, string name, string recordId, Uri? url, string? serial,
+        string? productName = null)
     {
         var properties = new Dictionary<string, object?> { ["AccountRecordId"] = recordId, ["AccountProvider"] = "magix" };
+        if (productName is not null)
+        {
+            properties["AccountProduct"] = productName;
+        }
+
         if (url is not null)
         {
             properties["URL"] = url.AbsoluteUri;

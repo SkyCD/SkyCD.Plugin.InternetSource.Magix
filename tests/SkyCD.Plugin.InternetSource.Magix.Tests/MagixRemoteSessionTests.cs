@@ -9,6 +9,12 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 
 public sealed class MagixRemoteSessionTests
 {
+    [Theory]
+    [InlineData("  Video ++ Pro – Édition  ", "magix:license:video-pro-édition")]
+    [InlineData(" +! ", "magix:license:unnamed")]
+    public void ProductRecordIdKeepsTheOriginalNormalization(string product, string expected) =>
+        Assert.Equal(expected, MagixRemoteSession.RecordId(product));
+
     [Fact]
     public void ListsInstallerAndManualWithStableSourcePaths()
     {
@@ -26,11 +32,13 @@ public sealed class MagixRemoteSessionTests
             Assert.Equal("test-serial", entry.Properties!["Serial number"]);
             Assert.Equal(installer.AbsoluteUri, entry.Properties["URL"]);
             Assert.Equal("magix:license:example", entry.Properties["AccountRecordId"]);
+            Assert.Equal("Example", entry.Properties["AccountProduct"]);
         }, entry =>
         {
             Assert.Equal("manual.pdf", entry.Name);
             Assert.Equal(manual.AbsoluteUri, entry.Properties!["URL"]);
             Assert.False(entry.Properties.ContainsKey("Serial number"));
+            Assert.False(entry.Properties.ContainsKey("AccountProduct"));
         });
 
         using var reopened = new MagixRemoteSession("/account", products);

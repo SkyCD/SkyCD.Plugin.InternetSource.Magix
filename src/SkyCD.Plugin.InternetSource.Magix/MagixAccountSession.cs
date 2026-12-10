@@ -2,38 +2,55 @@ using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Capabilities.Ui;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties, IRemoteCatalogConnectorProvider, IRemoteCatalogConnector
+public sealed partial class MagixAccountSession : ILiveSource, IHasSecretProperties, IRemoteCatalogFileSession, IMenuPluginCapability, ILocalizationPluginCapability
 {
     private static readonly SemaphoreSlim Gate = new(1);
     private const string Provider = "magix";
 
     private const string SessionProperty = "skycd.magix_session";
 
-    public string[] SecretPropertiesNames => [SessionProperty];
+    public string[] SecretPropertiesNames => [SessionProperty, "Serial number"];
 
     private readonly IPluginIconResolver iconResolver;
     private readonly INetworkAvailability networkAvailability;
     private readonly MagixSnapshotStore snapshotStore;
+    private readonly ICatalogService catalog;
+    private readonly IHostDialogService? dialogs;
+    private readonly ITranslationProvider? translations;
+    private static readonly EmbeddedTranslationCatalog Catalogs =
+        new(typeof(MagixAccountSession).Assembly, "SkyCD.Plugin.InternetSource.Magix.Translations.");
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
-        IPluginDataStorage storage, IEncryptedPropertyService protectedProperties)
+        IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogService catalog,
+        IHostDialogService? dialogs = null, ITranslationProvider? translations = null)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
+        this.catalog = catalog;
+        this.dialogs = dialogs;
+        this.translations = translations;
         snapshotStore = new MagixSnapshotStore(storage, protectedProperties);
     }
 
+    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
+
+    private string Text(string key, string fallback) =>
+        translations?.Get(key) is { } localized && localized != key ? localized : fallback;
+
     public object Icon => iconResolver.ResolvePluginIcon<MagixAccountSession>();
 
-    public async Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default) =>
+    internal async Task<MagixSignInResult> ConnectAsync(CancellationToken cancellationToken = default) =>
         await SignInAsync(null, cancellationToken) ?? SignInFailure("MAGIX sign-in is required.");
 
     public async Task RequestCredentialsAsync(RemoteLocation location, CancellationToken cancellationToken)
@@ -50,7 +67,7 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
         }
     }
 
-    private async Task<AccountConnectionResult?> SignInAsync(string? requestedAccount, CancellationToken cancellationToken)
+    private async Task<MagixSignInResult?> SignInAsync(string? requestedAccount, CancellationToken cancellationToken)
     {
         await Gate.WaitAsync(cancellationToken);
         try
@@ -80,7 +97,10 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
 
             try
             {
-                var previous = snapshotStore.Read(cancellationToken, requestedAccount);
+                var previous = requestedAccount is null
+                    ? snapshotStore.ReadAccounts(cancellationToken).FirstOrDefault(snapshot =>
+                        string.Equals(snapshot.AccountFingerprint, signedIn.Fingerprint, StringComparison.Ordinal))
+                    : snapshotStore.Read(cancellationToken, requestedAccount);
                 if (requestedAccount is not null && previous is not null &&
                     !string.Equals(previous.AccountFingerprint, signedIn.Fingerprint, StringComparison.Ordinal))
                 {
@@ -90,9 +110,10 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
                 var id = requestedAccount ?? (previous?.AccountFingerprint == signedIn.Fingerprint
                     ? previous.AccountId
                     : Guid.NewGuid().ToString("N"));
-                snapshotStore.Save(new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
-                    DateTimeOffset.UtcNow, signedIn.Names, signedIn.Products, signedIn.Email), cancellationToken);
-                return new AccountConnectionResult { Success = true, AccountId = id };
+                var snapshot = new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
+                    DateTimeOffset.UtcNow, signedIn.Names, signedIn.Products, signedIn.Email);
+                snapshotStore.Save(snapshot, cancellationToken);
+                return new MagixSignInResult(true, id);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -106,69 +127,7 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
         }
     }
 
-    private static AccountConnectionResult SignInFailure(string message) => new()
-    {
-        Success = false,
-        Error = message
-    };
-
-    public async Task<AccountSessionStatus> GetStatusAsync(CancellationToken cancellationToken = default)
-    {
-        await Gate.WaitAsync(cancellationToken);
-        MagixSnapshot? snapshot;
-        try
-        {
-            snapshot = snapshotStore.Read(cancellationToken);
-        }
-        finally
-        {
-            Gate.Release();
-        }
-
-        return BuildStatus(snapshot);
-    }
-
-    private static AccountSessionStatus BuildStatus(MagixSnapshot? snapshot) =>
-        new()
-        {
-            ProviderId = Provider,
-            DisplayName = "MAGIX",
-            AccountId = snapshot?.AccountId ?? string.Empty,
-            AccountEmail = snapshot is null ? null : snapshot.AccountEmail ?? "MAGIX Service Center",
-            IsConnected = snapshot?.BrowserState is not null,
-            LastSyncedUtc = snapshot?.SyncedAt,
-            Products = snapshot?.ProductNames.Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(name => new AccountOwnedProduct
-                {
-                    Id = MagixRemoteSession.RecordId(name),
-                    Product = name,
-                    Status = "active"
-                }).ToArray() ?? []
-        };
-
-    public async Task SyncAsync(CancellationToken cancellationToken = default)
-    {
-        await Gate.WaitAsync(cancellationToken);
-        try
-        {
-            if (!networkAvailability.IsOnline)
-            {
-                throw new RemoteConnectionException(Provider, "MAGIX Service Center");
-            }
-            if (snapshotStore.Read(cancellationToken) is not { BrowserState: { } state } snapshot)
-            {
-                return;
-            }
-
-            await RefreshSnapshotAsync(snapshot, state, cancellationToken, selectAccount: true);
-        }
-        finally
-        {
-            Gate.Release();
-        }
-    }
-
-    public IReadOnlyList<IRemoteCatalogConnector> Connectors => [this];
+    private static MagixSignInResult SignInFailure(string message) => new(false, Error: message);
 
     public string Scheme => Provider;
     public bool ManagesCredentials => true;
@@ -254,12 +213,12 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
         return next;
     }
 
-    public async Task SignOutAsync(CancellationToken cancellationToken = default)
+    private async Task SignOutAsync(string accountId, CancellationToken cancellationToken)
     {
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            if (snapshotStore.Read(cancellationToken) is { } snapshot)
+            if (snapshotStore.Read(cancellationToken, accountId) is { } snapshot)
             {
                 snapshotStore.Save(snapshot with
                 {
@@ -267,11 +226,7 @@ public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties,
                     ProductDetails = null,
                     ProductNames = [],
                     AccountEmail = null
-                }, cancellationToken);
-            }
-            else
-            {
-                snapshotStore.Delete();
+                }, cancellationToken, selectAccount: false);
             }
         }
         finally

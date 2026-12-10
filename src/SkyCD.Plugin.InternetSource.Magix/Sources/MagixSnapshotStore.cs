@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System.Text.Json;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
@@ -6,7 +7,7 @@ using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
-internal sealed class MagixSnapshotStore(IPluginDataStorage storage, IEncryptedPropertyService protection)
+internal sealed class MagixSnapshotStore(IPluginDatabaseService storage, IEncryptedPropertyService protection)
 {
     private const string CollectionName = "account";
     private const string RecordId = "current";
@@ -33,6 +34,17 @@ internal sealed class MagixSnapshotStore(IPluginDataStorage storage, IEncryptedP
 
         var legacy = Decode(current?.Fields.GetValueOrDefault(SnapshotKey));
         return accountId is null || legacy?.AccountId == accountId ? legacy : null;
+    }
+
+    public IReadOnlyList<MagixSnapshot> ReadAccounts(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return storage.OpenCollection(CollectionName).GetAll()
+            .Select(record => Decode(record.Fields.GetValueOrDefault(SnapshotKey)))
+            .OfType<MagixSnapshot>()
+            .GroupBy(snapshot => snapshot.AccountId, StringComparer.Ordinal)
+            .Select(group => group.MaxBy(snapshot => snapshot.SyncedAt)!)
+            .ToArray();
     }
 
     private MagixSnapshot? Decode(object? value)
@@ -71,6 +83,4 @@ internal sealed class MagixSnapshotStore(IPluginDataStorage storage, IEncryptedP
             collection.Upsert(RecordId, new Dictionary<string, object?> { [SelectedAccountKey] = snapshot.AccountId });
         }
     }
-
-    public void Delete() => storage.OpenCollection(CollectionName).Upsert(RecordId, new Dictionary<string, object?>());
 }
