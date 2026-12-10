@@ -13,7 +13,7 @@ using SkyCD.SDK.Capabilities.Ui;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed partial class MagixAccountSession : ILiveSource, IHasSecretProperties, IRemoteCatalogFileSession, IMenuPluginCapability, ITranslationRegistryConsumer
+public sealed partial class MagixAccountSession : ILiveSource, IHasSecretProperties, IRemoteCatalogFileSession, IMenuPluginCapability
 {
     private static readonly SemaphoreSlim Gate = new(1);
     private const string Provider = "magix";
@@ -33,18 +33,16 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
         IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogService catalog,
-        IHostDialogService? dialogs = null, ITranslationProvider? translations = null)
+        IHostDialogService? dialogs = null, ITranslationProvider? translations = null, ITranslationRegistry? registry = null)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
         this.catalog = catalog;
         this.dialogs = dialogs;
         this.translations = translations;
+        registry?.RegisterCatalog(Catalogs);
         snapshotStore = new MagixSnapshotStore(storage, protectedProperties);
     }
-
-    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
-        registry.RegisterCatalog(Catalogs);
 
     private string Text(string key, string fallback) =>
         translations?.Get(key) is { } localized && localized != key ? localized : fallback;
