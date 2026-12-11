@@ -59,7 +59,7 @@ internal static class MagixSignInWindow
 
             if (!args.IsSuccess)
             {
-                completed.TrySetException(new MagixBrowserException("load the sign-in page"));
+                completed.TrySetException(new MagixSignInPageLoadException());
                 return;
             }
 
@@ -72,7 +72,7 @@ internal static class MagixSignInWindow
             var manager = window.TryGetCookieManager();
             if (manager is null)
             {
-                completed.TrySetException(new MagixBrowserException("read session cookies"));
+                completed.TrySetException(new MagixSessionCookieReadException());
                 return;
             }
 
@@ -137,7 +137,7 @@ internal static class MagixSignInWindow
                 gtk.EphemeralDataManager = true;
                 break;
             default:
-                throw new MagixBrowserException("isolate the sign-in session");
+                throw new MagixSessionIsolationException();
         }
     }
 }
