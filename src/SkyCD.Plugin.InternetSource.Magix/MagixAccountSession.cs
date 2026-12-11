@@ -50,7 +50,8 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
     public object Icon => iconResolver.ResolvePluginIcon<MagixAccountSession>();
 
     internal async Task<MagixSignInResult> ConnectAsync(CancellationToken cancellationToken = default) =>
-        await SignInAsync(null, cancellationToken) ?? SignInFailure("MAGIX sign-in is required.");
+        await SignInAsync(null, cancellationToken) ?? SignInFailure(Text("message.magix.sign_in_required",
+                    "MAGIX sign-in is required."));
 
     public async Task RequestCredentialsAsync(RemoteLocation location, CancellationToken cancellationToken)
     {
@@ -73,7 +74,8 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
         {
             if (!networkAvailability.IsOnline)
             {
-                return SignInFailure("MAGIX sign-in is unavailable while offline.");
+                return SignInFailure(Text("message.magix.sign_in_offline",
+                    "MAGIX sign-in is unavailable while offline."));
             }
 
             MagixServiceCenter.ConnectedAccount? connection;
@@ -84,9 +86,7 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                return SignInFailure(exception is MagixBrowserException or MagixServiceCenterException
-                    ? exception.Message
-                    : $"SkyCD could not complete the MAGIX sign-in ({exception.GetType().Name}).");
+                return SignInFailure(DescribeSignInFailure(exception));
             }
 
             if (connection is not { } signedIn)
@@ -103,7 +103,8 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
                 if (requestedAccount is not null && previous is not null &&
                     !string.Equals(previous.AccountFingerprint, signedIn.Fingerprint, StringComparison.Ordinal))
                 {
-                    return SignInFailure("Sign in to the MAGIX account originally used for this source.");
+                    return SignInFailure(Text("message.magix.wrong_account",
+                    "Sign in to the MAGIX account originally used for this source."));
                 }
 
                 var id = requestedAccount ?? (previous?.AccountFingerprint == signedIn.Fingerprint
@@ -117,13 +118,35 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                return SignInFailure($"SkyCD could not save the encrypted MAGIX session ({exception.GetType().Name}).");
+                return SignInFailure(FormatFailure("message.magix.session_save_failed",
+                    "SkyCD could not save the encrypted MAGIX session ({0}).", exception));
             }
         }
         finally
         {
             Gate.Release();
         }
+    }
+
+    private string DescribeSignInFailure(Exception exception) => exception switch
+    {
+        MagixSignInPageLoadException => DescribeKnownFailure("magix_sign_in_page_load_exception", exception),
+        MagixSessionCookieReadException => DescribeKnownFailure("magix_session_cookie_read_exception", exception),
+        MagixSessionIsolationException => DescribeKnownFailure("magix_session_isolation_exception", exception),
+        MagixServiceCenterException => DescribeKnownFailure("magix_service_center_exception", exception),
+        _ => FormatFailure("message.magix.sign_in_failed", "SkyCD could not complete the MAGIX sign-in ({0}).", exception)
+    };
+
+    private string DescribeKnownFailure(string key, Exception exception) =>
+        Text("exceptions.sky_cd.plugin.internet_source.magix.exceptions." + key, exception.Message);
+
+    private string FormatFailure(string key, string fallback, Exception exception)
+    {
+        // Only the exception type is safe to show for unexpected provider and storage failures.
+        var typeName = exception.GetType().Name;
+        return translations?.Format(key, typeName) is { } localized && localized != key
+            ? localized
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture, fallback, typeName);
     }
 
     private static MagixSignInResult SignInFailure(string message) => new(false, Error: message);

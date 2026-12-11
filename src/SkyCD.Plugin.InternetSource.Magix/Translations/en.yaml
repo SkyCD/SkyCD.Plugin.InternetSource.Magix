@@ -14,3 +14,21 @@ dialog:
 message:
   magix:
     selected_source_required: "Select a MAGIX source folder first."
+    account_required: "Select a signed-in MAGIX account."
+    sign_in_required: "MAGIX sign-in is required."
+    sign_in_offline: "MAGIX sign-in is unavailable while offline."
+    wrong_account: "Sign in to the MAGIX account originally used for this source."
+    sign_in_failed: "SkyCD could not complete the MAGIX sign-in ({0})."
+    session_save_failed: "SkyCD could not save the encrypted MAGIX session ({0})."
+
+exceptions:
+  sky_cd:
+    plugin:
+      internet_source:
+        magix:
+          exceptions:
+            magix_sign_in_page_load_exception: "The MAGIX sign-in window could not load the sign-in page."
+            magix_session_cookie_read_exception: "The MAGIX sign-in window could not read session cookies."
+            magix_session_isolation_exception: "The MAGIX sign-in window could not isolate the sign-in session."
+            magix_service_center_exception: "MAGIX Service Center could not be read. Check the connection and try again."
+            magix_protected_property_exception: "SkyCD could not protect or unlock a MAGIX property."

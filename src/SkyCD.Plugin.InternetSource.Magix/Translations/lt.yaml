@@ -14,3 +14,21 @@ dialog:
 message:
   magix:
     selected_source_required: "Pirmiausia pasirinkite MAGIX šaltinio aplanką."
+    account_required: "Pasirinkite prijungtą „MAGIX“ paskyrą."
+    sign_in_required: "Reikia prisijungti prie „MAGIX“."
+    sign_in_offline: "Be interneto ryšio prisijungti prie „MAGIX“ negalima."
+    wrong_account: "Prisijunkite prie „MAGIX“ paskyros, kurią iš pradžių naudojote šiam šaltiniui."
+    sign_in_failed: "„SkyCD“ nepavyko prisijungti prie „MAGIX“ ({0})."
+    session_save_failed: "„SkyCD“ nepavyko išsaugoti užšifruotos „MAGIX“ sesijos ({0})."
+
+exceptions:
+  sky_cd:
+    plugin:
+      internet_source:
+        magix:
+          exceptions:
+            magix_sign_in_page_load_exception: "„MAGIX“ prisijungimo langui nepavyko įkelti prisijungimo puslapio."
+            magix_session_cookie_read_exception: "„MAGIX“ prisijungimo langui nepavyko perskaityti sesijos slapukų."
+            magix_session_isolation_exception: "„MAGIX“ prisijungimo langui nepavyko atskirti prisijungimo sesijos."
+            magix_service_center_exception: "Nepavyko perskaityti „MAGIX Service Center“ duomenų. Patikrinkite ryšį ir bandykite dar kartą."
+            magix_protected_property_exception: "„SkyCD“ nepavyko apsaugoti arba atrakinti „MAGIX“ savybės."

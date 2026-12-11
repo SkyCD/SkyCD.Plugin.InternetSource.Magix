@@ -56,7 +56,7 @@ public sealed partial class MagixAccountSession
             var connection = choice?.Id is { } id
                 ? snapshotStore.Read(token, id) is { BrowserState: not null }
                     ? new MagixSignInResult(true, id)
-                    : SignInFailure("Select a signed-in MAGIX account.")
+                    : SignInFailure(Text("message.magix.account_required", "Select a signed-in MAGIX account."))
                 : await SignInAsync(null, token);
             return connection is { Success: true, AccountId: { } accountId }
                 ? new PluginConfigurationResult

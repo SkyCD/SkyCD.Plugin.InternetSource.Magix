@@ -11,6 +11,7 @@ using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Ui;
 using Xunit;
@@ -44,6 +45,37 @@ public sealed class MagixPluginDiscoveryTests
         var location = Location();
         Assert.Throws<RemoteConnectionException>(() => session.Connect(location, default));
         await Assert.ThrowsAsync<RemoteAuthenticationException>(() => session.RequestCredentialsAsync(location, default));
+    }
+
+    [Fact]
+    public async Task OfflineSignInErrorUsesTheRegisteredPluginCatalog()
+    {
+        var registry = new RecordingRegistry();
+        var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
+            new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), new TestCatalog(),
+            translations: new LithuanianTranslations(), registry: registry);
+
+        Assert.Single(typeof(MagixAccountSession).GetConstructors());
+        var catalog = Assert.IsType<EmbeddedTranslationCatalog>(registry.Catalog);
+        Assert.Contains("sign_in_offline:", catalog.GetCatalog("en"));
+        Assert.Contains(LithuanianTranslations.Offline, catalog.GetCatalog("lt"));
+        Assert.Equal(LithuanianTranslations.Offline, (await session.ConnectAsync()).Error);
+    }
+
+    private sealed class RecordingRegistry : ITranslationRegistry
+    {
+        public EmbeddedTranslationCatalog? Catalog { get; private set; }
+
+        public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Catalog = catalog;
+    }
+
+    private sealed class LithuanianTranslations : ITranslationProvider
+    {
+        internal const string Offline = "Be interneto ryšio prisijungti prie „MAGIX“ negalima.";
+
+        public IReadOnlyDictionary<string, string> GetTranslations() => new Dictionary<string, string>();
+
+        public string Get(string key) => key == "message.magix.sign_in_offline" ? Offline : key;
     }
 
     [Fact]
