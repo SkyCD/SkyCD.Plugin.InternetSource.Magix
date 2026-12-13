@@ -1,9 +1,7 @@
 using System.Collections.Concurrent;
-using Avalonia.Automation;
-using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
+using SkyCD.Plugin.InternetSource.Magix.Views;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Sources;
@@ -41,14 +39,11 @@ public sealed partial class MagixAccountSession
             .Append(new AccountChoice(null, "Sign in to a MAGIX account"))
             .ToArray();
         var selected = Array.FindIndex(choices, choice => current is not null && choice.Id == current.AccountId);
-        var picker = new ComboBox
+        var picker = new MagixAccountPicker
         {
-            Classes = { "source-field" },
             ItemsSource = choices,
-            SelectedIndex = selected >= 0 ? selected : 0,
-            ItemTemplate = new FuncDataTemplate<AccountChoice>((choice, _) => new TextBlock { Text = choice?.Label }),
+            SelectedIndex = selected >= 0 ? selected : 0
         };
-        AutomationProperties.SetName(picker, "MAGIX account");
         return Task.FromResult<PluginConfigurationPage?>(new(() => picker, async token =>
         {
             token.ThrowIfCancellationRequested();
