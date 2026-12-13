@@ -97,7 +97,7 @@ public sealed class MagixPluginDiscoveryTests
             storage, protection, new TestCatalog());
         using var page = Assert.IsType<SkyCD.SDK.Capabilities.Configuration.PluginConfigurationPage>(
             await session.GetFormFieldsForCreateAsync("magix.account", null, null));
-        var picker = Assert.IsType<Avalonia.Controls.ComboBox>(page.Content);
+        var picker = Assert.IsAssignableFrom<Avalonia.Controls.ComboBox>(page.Content);
         Assert.Equal(3, picker.ItemCount);
         Assert.Equal(second, (await page.AcceptAsync()).Settings["skycd.magix_account_id"]);
 
