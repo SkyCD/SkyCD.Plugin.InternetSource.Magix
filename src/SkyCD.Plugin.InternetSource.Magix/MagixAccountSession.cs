@@ -9,7 +9,6 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Ui;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
@@ -26,19 +25,17 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
     private readonly INetworkAvailability networkAvailability;
     private readonly MagixSnapshotStore snapshotStore;
     private readonly ICatalogService catalog;
-    private readonly IHostDialogService? dialogs;
     private readonly ITranslationProvider? translations;
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(MagixAccountSession).Assembly, "SkyCD.Plugin.InternetSource.Magix.Translations.");
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
         IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogService catalog,
-        IHostDialogService? dialogs = null, ITranslationProvider? translations = null, ITranslationRegistry? registry = null)
+        ITranslationProvider? translations = null, ITranslationRegistry? registry = null)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
         this.catalog = catalog;
-        this.dialogs = dialogs;
         this.translations = translations;
         registry?.RegisterCatalog(Catalogs);
         snapshotStore = new MagixSnapshotStore(storage, protectedProperties);
