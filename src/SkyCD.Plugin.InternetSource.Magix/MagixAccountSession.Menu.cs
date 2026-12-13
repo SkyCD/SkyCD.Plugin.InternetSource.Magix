@@ -2,6 +2,10 @@ using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
+using SkyCD.UI.Dialogs;
 using SkyCD.SDK.Capabilities.Ui;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
@@ -10,6 +14,11 @@ public sealed partial class MagixAccountSession
 {
     private const string RefreshCommand = "magix.source.refresh";
     private const string SignOutCommand = "magix.source.sign_out";
+
+    internal Func<string, string, Task<bool>> ConfirmAccountActionAsync { get; init; } = async (title, question) =>
+        Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime &&
+        await Dispatcher.UIThread.InvokeAsync(() => QuestionDialog.AskAsync(title, question, icon: QuestionIcon.Question))
+            == QuestionResult.Yes;
 
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
     [
@@ -45,10 +54,9 @@ public sealed partial class MagixAccountSession
             }
             catch (RemoteAuthenticationException)
             {
-                if (dialogs is null || await dialogs.AskAsync(new QuestionRequest(
+                if (!await ConfirmAccountActionAsync(
                         Text("dialog.magix.reconnect.title", "Reconnect MAGIX"),
-                        Text("dialog.magix.reconnect.question", "Sign in to the account that supplies this folder?"),
-                        QuestionButtons.YesNo)) != QuestionResult.Yes)
+                        Text("dialog.magix.reconnect.question", "Sign in to the account that supplies this folder?")))
                 {
                     return;
                 }
@@ -73,10 +81,9 @@ public sealed partial class MagixAccountSession
             return;
         }
 
-        if (dialogs is null || await dialogs.AskAsync(new QuestionRequest(
+        if (!await ConfirmAccountActionAsync(
                 Text("dialog.magix.sign_out.title", "Sign out of MAGIX"),
-                Text("dialog.magix.sign_out.question", "Sign out of the selected account? Imported catalog entries will remain."),
-                QuestionButtons.YesNo)) != QuestionResult.Yes)
+                Text("dialog.magix.sign_out.question", "Sign out of the selected account? Imported catalog entries will remain.")))
         {
             return;
         }

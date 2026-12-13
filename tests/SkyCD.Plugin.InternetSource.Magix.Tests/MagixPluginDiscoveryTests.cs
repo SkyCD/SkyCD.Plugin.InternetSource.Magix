@@ -171,7 +171,8 @@ public sealed class MagixPluginDiscoveryTests
         var catalog = new TestCatalog();
         var confirm = new TestDialogs();
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
-            storage, protection, catalog, confirm);
+            storage, protection, catalog)
+        { ConfirmAccountActionAsync = confirm.AskAsync };
         await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
             Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = selected }
@@ -207,7 +208,8 @@ public sealed class MagixPluginDiscoveryTests
         var confirm = new TestDialogs();
         var catalog = new TestCatalog();
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
-            storage, protection, catalog, confirm);
+            storage, protection, catalog)
+        { ConfirmAccountActionAsync = confirm.AskAsync };
         await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
             Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = accountId }
@@ -221,20 +223,17 @@ public sealed class MagixPluginDiscoveryTests
         Assert.Empty(catalog.Deletions);
     }
 
-    private sealed class TestDialogs : IHostDialogService
+    private sealed class TestDialogs
     {
         public QuestionResult Answer { get; set; } = QuestionResult.No;
 
         public int Questions { get; private set; }
 
-        public Task<QuestionResult> AskAsync(QuestionRequest request)
+        public Task<bool> AskAsync(string title, string question)
         {
             Questions++;
-            return Task.FromResult(Answer);
+            return Task.FromResult(Answer == QuestionResult.Yes);
         }
-
-        public Task<QuestionResult> ShowAsync(string title, int width, int height,
-            Func<Action<QuestionResult>, object> createContent) => throw new NotSupportedException();
     }
 
     [Fact]
