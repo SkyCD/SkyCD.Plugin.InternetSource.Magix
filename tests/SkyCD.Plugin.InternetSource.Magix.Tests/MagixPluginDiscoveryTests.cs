@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System;
 using System.Reflection;
 using System.Collections.Generic;
@@ -20,6 +21,37 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 
 public sealed class MagixPluginDiscoveryTests
 {
+    [Fact]
+    public void LegacyFileSourceLooksUpTheParentById()
+    {
+        var catalog = new TestCatalog();
+        ICatalogFileSource source = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
+            new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), catalog);
+        var account = new CatalogRecord("account", "Account", CatalogRecordKind.Folder)
+        {
+            Properties = new Dictionary<string, object?>
+            {
+                ["AccountProvider"] = "magix",
+                ["AccountKey"] = "account"
+            }
+        };
+        var file = new CatalogRecord("manual", "manual.pdf", CatalogRecordKind.File)
+        {
+            ParentId = account.Id,
+            Properties = new Dictionary<string, object?>
+            {
+                ["AccountProvider"] = "magix",
+                ["AccountKey"] = "account",
+                ["URL"] = "https://downloads.magix.com/manual.pdf"
+            }
+        };
+
+        Assert.False(source.CanCopyFile(file));
+        catalog.Records.Add(account);
+        Assert.True(source.CanCopyFile(file));
+        Assert.False(source.CanCopyFile(file with { ParentId = "other" }));
+    }
+
     [Fact]
     public void AssemblyExposesTheLiveSourceCapabilityAndStablePluginId()
     {
@@ -262,6 +294,8 @@ public sealed class MagixPluginDiscoveryTests
         public List<(ICatalogMediaToken Token, CatalogRecord Record)> Upserts { get; } = [];
         public List<(ICatalogMediaToken Token, string RecordId)> Deletions { get; } = [];
         public string? OpenedCatalogPath => null;
+
+        public CatalogRecord? GetDocument(string id) => Records.FirstOrDefault(record => record.Id == id);
 
         public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)

@@ -1,4 +1,5 @@
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
@@ -18,14 +19,15 @@ internal sealed class MagixCatalogFiles(HttpClient client)
             ? GetAddress(file)
             : null;
 
-    internal static Uri? GetInspectionAddress(CatalogRecord file)
+    internal static (Uri Address, string MimeType)? GetInspectionSource(CatalogRecord file)
     {
         var address = GetAddress(file);
         var extension = Path.GetExtension(file.Name);
         return address is not null &&
+               file.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType) is string { Length: > 0 } mimeType &&
                !string.Equals(extension, ".exe", StringComparison.OrdinalIgnoreCase) &&
                string.Equals(extension, Path.GetExtension(address.AbsolutePath), StringComparison.OrdinalIgnoreCase)
-            ? address
+            ? (address, mimeType)
             : null;
     }
 
@@ -48,25 +50,25 @@ internal sealed class MagixCatalogFiles(HttpClient client)
         await response.Content.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task<string?> CopyForInspectionAsync(CatalogRecord file, string expectedMimeType,
+    internal async Task<string?> CopyForInspectionAsync(CatalogRecord file,
         Stream destination, Action downloading, CancellationToken cancellationToken)
     {
-        if (GetInspectionAddress(file) is not { } address)
+        if (GetInspectionSource(file) is not { } source)
         {
             return null;
         }
 
-        using var head = new HttpRequestMessage(HttpMethod.Head, address);
+        using var head = new HttpRequestMessage(HttpMethod.Head, source.Address);
         using var headers = await client.SendAsync(head, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
         var mime = headers.Content.Headers.ContentType?.MediaType;
-        if (!headers.IsSuccessStatusCode || !string.Equals(mime, expectedMimeType, StringComparison.OrdinalIgnoreCase))
+        if (!headers.IsSuccessStatusCode || !string.Equals(mime, source.MimeType, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
         downloading();
-        using var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+        using var response = await client.GetAsync(source.Address, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode ||
             !string.Equals(response.Content.Headers.ContentType?.MediaType, mime, StringComparison.OrdinalIgnoreCase))

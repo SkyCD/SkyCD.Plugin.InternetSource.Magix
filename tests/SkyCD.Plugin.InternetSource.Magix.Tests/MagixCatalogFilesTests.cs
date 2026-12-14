@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Properties;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Tests;
@@ -33,24 +34,25 @@ public sealed class MagixCatalogFilesTests
 
         Assert.Equal(valid, MagixCatalogFiles.GetLegacyAddress(file, parent) is not null);
         Assert.Null(MagixCatalogFiles.GetLegacyAddress(file, parent with { Id = "other" }));
-        Assert.Null(MagixCatalogFiles.GetInspectionAddress(file));
+        Assert.Null(MagixCatalogFiles.GetInspectionSource(file));
     }
 
     [Theory]
-    [InlineData("application/pdf", "application/pdf", 2, true)]
-    [InlineData("text/html", "application/pdf", 1, false)]
-    [InlineData("application/pdf", "text/html", 2, false)]
+    [InlineData("application/pdf", "application/pdf", "application/pdf", 2, true)]
+    [InlineData(null, "application/pdf", "application/pdf", 0, false)]
+    [InlineData("application/pdf", "text/html", "application/pdf", 1, false)]
+    [InlineData("application/pdf", "application/pdf", "text/html", 2, false)]
     public async Task InspectionCopiesOnlyWhenBothResponsesMatchTheExpectedType(
-        string headType, string getType, int requests, bool copied)
+        string? recordedType, string headType, string getType, int requests, bool copied)
     {
         using var handler = new AssetHandler(headType, getType);
         using var client = new HttpClient(handler);
         using var destination = new MemoryStream();
         var notified = false;
         var source = new MagixCatalogFiles(client);
-        var file = CreateFile("manual.pdf", "https://downloads.magix.com/manual.pdf");
+        var file = CreateFile("manual.pdf", "https://downloads.magix.com/manual.pdf", recordedType);
 
-        var mimeType = await source.CopyForInspectionAsync(file, "application/pdf", destination,
+        var mimeType = await source.CopyForInspectionAsync(file, destination,
             () => notified = true, CancellationToken.None);
 
         Assert.Equal(copied ? "application/pdf" : null, mimeType);
@@ -59,14 +61,14 @@ public sealed class MagixCatalogFilesTests
         Assert.Equal(requests == 2, notified);
     }
 
-
-    private static CatalogRecord CreateFile(string name, string address) => new("file", name, CatalogRecordKind.File)
+    private static CatalogRecord CreateFile(string name, string address, string? mimeType = null) => new("file", name, CatalogRecordKind.File)
     {
         ParentId = "account",
         Properties = new Dictionary<string, object?>
         {
             ["AccountProvider"] = "magix",
             ["AccountKey"] = "account",
+            [KnownPropertyKeys.MimeType] = mimeType,
             ["URL"] = address
         }
     };
