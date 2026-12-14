@@ -205,14 +205,15 @@ public sealed class MagixPluginDiscoveryTests
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
+        var token = new TestMediaToken();
         await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
             Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = selected }
-        }, new TestMediaToken(), default);
+        }, token, default);
         var context = new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } };
 
         await Assert.ThrowsAsync<RemoteConnectionException>(() =>
-            session.ExecuteMenuCommandAsync("magix.source.refresh", context));
+            session.RefreshAsync("magix-folder", token, progress: null, default));
         Assert.Single(catalog.Upserts);
         Assert.Empty(catalog.Deletions);
         await session.ExecuteMenuCommandAsync("magix.source.sign_out", context);
@@ -242,13 +243,13 @@ public sealed class MagixPluginDiscoveryTests
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
+        var token = new TestMediaToken();
         await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
             Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = accountId }
-        }, new TestMediaToken(), default);
+        }, token, default);
 
-        await session.ExecuteMenuCommandAsync("magix.source.refresh",
-            new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } });
+        await session.RefreshAsync("magix-folder", token, progress: null, default);
 
         Assert.Equal(1, confirm.Questions);
         Assert.Empty(catalog.Upserts);
