@@ -22,8 +22,8 @@ public sealed partial class MagixAccountSession
 
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
     [
-        new(RefreshCommand, Text("menu.tools.magix.refresh", "Refresh MAGIX products"), "Tools", RequiresWritableFormat: true),
-        new(SignOutCommand, Text("menu.tools.magix.sign_out", "Sign out of MAGIX"), "Tools"),
+        new(RefreshCommand, Text("menu.tools.magix.refresh", "Refresh MAGIX products"), "Tools", RequiresWritableFormat: true) { IsInteractive = true },
+        new(SignOutCommand, Text("menu.tools.magix.sign_out", "Sign out of MAGIX"), "Tools") { IsInteractive = true },
     ];
 
     public async Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,

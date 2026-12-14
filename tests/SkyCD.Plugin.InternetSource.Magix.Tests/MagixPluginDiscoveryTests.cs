@@ -9,7 +9,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Lifecycle;
+using SkyCD.SDK.Attributes;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities.Menu;

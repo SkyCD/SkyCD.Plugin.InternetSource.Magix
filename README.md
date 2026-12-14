@@ -6,6 +6,8 @@ Install and enable MAGIX Internet Source from the SkyCD marketplace. In **Add to
 
 To manage an existing folder, select it in the catalog and use **Tools → Refresh MAGIX products** or **Tools → Sign out of MAGIX**. Signing out clears that account's saved session. Previously imported entries remain in the catalog.
 
+SkyCD can inspect supported downloads, such as PDF manuals, to gather metadata and previews. The plugin checks the download address and content type before transferring the file for inspection.
+
 ## Development
 
 Build and test with the .NET 10 SDK:
