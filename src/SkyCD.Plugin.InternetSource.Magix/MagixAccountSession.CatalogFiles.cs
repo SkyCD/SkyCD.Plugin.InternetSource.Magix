@@ -5,7 +5,7 @@ using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed partial class MagixAccountSession : ICatalogFileSource
+public sealed partial class MagixAccountSession
 {
     private static readonly MagixCatalogFiles CatalogFiles = new(MagixCatalogFiles.Client);
 
