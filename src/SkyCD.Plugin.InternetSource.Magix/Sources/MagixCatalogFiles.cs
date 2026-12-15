@@ -1,3 +1,4 @@
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Properties;
 
@@ -42,7 +43,7 @@ internal sealed class MagixCatalogFiles(HttpClient client)
             ? address
             : null;
 
-    internal async Task<Stream?> OpenAsync(Uri address, CancellationToken cancellationToken, string? expectedMimeType = null)
+    internal async Task<Stream> OpenAsync(Uri address, CancellationToken cancellationToken, string? expectedMimeType = null)
     {
         if (expectedMimeType is null)
         {
@@ -52,33 +53,30 @@ internal sealed class MagixCatalogFiles(HttpClient client)
         using var head = new HttpRequestMessage(HttpMethod.Head, address);
         using var headers = await client.SendAsync(head, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
-        headers.EnsureSuccessStatusCode();
-        if (!MatchesMimeType(headers, expectedMimeType))
-        {
-            return null;
-        }
+        ValidateResponse(headers, expectedMimeType);
 
         var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
         try
         {
-            response.EnsureSuccessStatusCode();
-            if (MatchesMimeType(response, expectedMimeType))
-            {
-                var content = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                return new MagixDownloadStream(content, response);
-            }
+            ValidateResponse(response, expectedMimeType);
+            var content = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            return new MagixDownloadStream(content, response);
         }
         catch
         {
             response.Dispose();
             throw;
         }
-
-        response.Dispose();
-        return null;
     }
 
-    private static bool MatchesMimeType(HttpResponseMessage response, string expectedMimeType) =>
-        string.Equals(response.Content.Headers.ContentType?.MediaType, expectedMimeType, StringComparison.OrdinalIgnoreCase);
+    private static void ValidateResponse(HttpResponseMessage response, string expectedMimeType)
+    {
+        response.EnsureSuccessStatusCode();
+        var actualMimeType = response.Content.Headers.ContentType?.MediaType;
+        if (!string.Equals(actualMimeType, expectedMimeType, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new MagixDownloadContentTypeException(expectedMimeType, actualMimeType);
+        }
+    }
 }

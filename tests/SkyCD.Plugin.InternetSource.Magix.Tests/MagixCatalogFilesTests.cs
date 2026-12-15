@@ -1,3 +1,4 @@
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -52,16 +53,23 @@ public sealed class MagixCatalogFilesTests
         var source = new MagixCatalogFiles(client);
         var file = CreateFile("manual.pdf", "https://downloads.magix.com/manual.pdf", recordedType);
 
-        await using (var stream = MagixCatalogFiles.GetInspectionSource(file) is { } inspection
-            ? await source.OpenAsync(inspection.Address, CancellationToken.None, inspection.MimeType)
-            : null)
+        if (MagixCatalogFiles.GetInspectionSource(file) is { } inspection)
         {
-            Assert.Equal(copied, stream is not null);
-            if (stream is not null)
+            if (copied)
             {
+                await using var stream = await source.OpenAsync(inspection.Address, CancellationToken.None, inspection.MimeType);
                 Assert.False(handler.BodyDisposed);
                 await stream.CopyToAsync(destination);
             }
+            else
+            {
+                await Assert.ThrowsAsync<MagixDownloadContentTypeException>(() =>
+                    source.OpenAsync(inspection.Address, CancellationToken.None, inspection.MimeType));
+            }
+        }
+        else
+        {
+            Assert.Null(recordedType);
         }
 
         Assert.Equal(copied ? new byte[] { 1, 2, 3 } : [], destination.ToArray());

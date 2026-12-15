@@ -9,19 +9,19 @@ public sealed partial class MagixAccountSession : ICatalogFileSource
 {
     private static readonly MagixCatalogFiles CatalogFiles = new(MagixCatalogFiles.Client);
 
-    async Task<Stream?> ICatalogFileSource.OpenCatalogItemAsStreamAsync(CatalogRecord file,
+    async Task<Stream> ICatalogFileSource.OpenCatalogItemAsStreamAsync(CatalogRecord file,
         CancellationToken cancellationToken)
     {
         if (file.Properties.ContainsKey(KnownPropertyKeys.MimeType))
         {
             return MagixCatalogFiles.GetInspectionSource(file) is { } source
                 ? await CatalogFiles.OpenAsync(source.Address, cancellationToken, source.MimeType).ConfigureAwait(false)
-                : null;
+                : throw new CatalogFileSourceNotSupportedException(file.Name);
         }
 
         return await GetLegacyAddressAsync(file, cancellationToken).ConfigureAwait(false) is { } address
             ? await CatalogFiles.OpenAsync(address, cancellationToken).ConfigureAwait(false)
-            : null;
+            : throw new CatalogFileSourceNotSupportedException(file.Name);
     }
 
     private async Task<Uri?> GetLegacyAddressAsync(CatalogRecord file, CancellationToken cancellationToken) =>

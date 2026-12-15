@@ -46,7 +46,8 @@ public sealed class MagixPluginDiscoveryTests
             }
         };
 
-        Assert.Null(await source.OpenCatalogItemAsStreamAsync(file, CancellationToken.None));
+        await Assert.ThrowsAsync<CatalogFileSourceNotSupportedException>(() =>
+            source.OpenCatalogItemAsStreamAsync(file, CancellationToken.None));
         catalog.Records.Add(account with
         {
             Properties = new Dictionary<string, object?>
@@ -55,7 +56,8 @@ public sealed class MagixPluginDiscoveryTests
                 ["AccountKey"] = "another-account"
             }
         });
-        Assert.Null(await source.OpenCatalogItemAsStreamAsync(file, CancellationToken.None));
+        await Assert.ThrowsAsync<CatalogFileSourceNotSupportedException>(() =>
+            source.OpenCatalogItemAsStreamAsync(file, CancellationToken.None));
     }
 
     [Fact]
