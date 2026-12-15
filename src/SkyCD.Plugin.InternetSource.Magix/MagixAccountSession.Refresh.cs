@@ -1,11 +1,10 @@
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed partial class MagixAccountSession : IRefreshableLiveSource
+public sealed partial class MagixAccountSession
 {
     public async Task RefreshAsync(string folderId, ICatalogMediaToken token, IProgress<int>? progress,
         CancellationToken cancellationToken)

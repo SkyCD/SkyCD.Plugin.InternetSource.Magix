@@ -42,41 +42,41 @@ internal sealed class MagixCatalogFiles(HttpClient client)
             ? address
             : null;
 
-    internal async Task CopyAsync(Uri address, Stream destination, CancellationToken cancellationToken)
+    internal async Task<Stream?> OpenAsync(Uri address, CancellationToken cancellationToken, string? expectedMimeType = null)
     {
-        using var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        await response.Content.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-    }
-
-    internal async Task<string?> CopyForInspectionAsync(CatalogRecord file,
-        Stream destination, Action downloading, CancellationToken cancellationToken)
-    {
-        if (GetInspectionSource(file) is not { } source)
+        if (expectedMimeType is null)
         {
-            return null;
+            return await client.GetStreamAsync(address, cancellationToken).ConfigureAwait(false);
         }
 
-        using var head = new HttpRequestMessage(HttpMethod.Head, source.Address);
+        using var head = new HttpRequestMessage(HttpMethod.Head, address);
         using var headers = await client.SendAsync(head, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
-        var mime = headers.Content.Headers.ContentType?.MediaType;
-        if (!headers.IsSuccessStatusCode || !string.Equals(mime, source.MimeType, StringComparison.OrdinalIgnoreCase))
+        if (!headers.IsSuccessStatusCode || !MatchesMimeType(headers, expectedMimeType))
         {
             return null;
         }
 
-        downloading();
-        using var response = await client.GetAsync(source.Address, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+        var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode ||
-            !string.Equals(response.Content.Headers.ContentType?.MediaType, mime, StringComparison.OrdinalIgnoreCase))
+        try
         {
-            return null;
+            if (response.IsSuccessStatusCode && MatchesMimeType(response, expectedMimeType))
+            {
+                var content = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                return new MagixDownloadStream(content, response);
+            }
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
         }
 
-        await response.Content.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-        return mime;
+        response.Dispose();
+        return null;
     }
+
+    private static bool MatchesMimeType(HttpResponseMessage response, string expectedMimeType) =>
+        string.Equals(response.Content.Headers.ContentType?.MediaType, expectedMimeType, StringComparison.OrdinalIgnoreCase);
 }

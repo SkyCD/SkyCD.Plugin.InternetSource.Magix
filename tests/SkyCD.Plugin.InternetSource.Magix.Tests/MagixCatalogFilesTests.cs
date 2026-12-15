@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
@@ -48,17 +49,41 @@ public sealed class MagixCatalogFilesTests
         using var handler = new AssetHandler(headType, getType);
         using var client = new HttpClient(handler);
         using var destination = new MemoryStream();
-        var notified = false;
         var source = new MagixCatalogFiles(client);
         var file = CreateFile("manual.pdf", "https://downloads.magix.com/manual.pdf", recordedType);
 
-        var mimeType = await source.CopyForInspectionAsync(file, destination,
-            () => notified = true, CancellationToken.None);
+        await using (var stream = MagixCatalogFiles.GetInspectionSource(file) is { } inspection
+            ? await source.OpenAsync(inspection.Address, CancellationToken.None, inspection.MimeType)
+            : null)
+        {
+            Assert.Equal(copied, stream is not null);
+            if (stream is not null)
+            {
+                Assert.False(handler.BodyDisposed);
+                await stream.CopyToAsync(destination);
+            }
+        }
 
-        Assert.Equal(copied ? "application/pdf" : null, mimeType);
         Assert.Equal(copied ? new byte[] { 1, 2, 3 } : [], destination.ToArray());
         Assert.Equal(requests, handler.RequestCount);
-        Assert.Equal(requests == 2, notified);
+        Assert.Equal(requests == 2, handler.BodyDisposed);
+    }
+
+    [Fact]
+    public async Task OrdinaryDownloadUsesOneRequestWithoutCheckingTheMediaType()
+    {
+        using var handler = new AssetHandler("text/html", "application/octet-stream");
+        using var client = new HttpClient(handler);
+        using var destination = new MemoryStream();
+        var source = new MagixCatalogFiles(client);
+
+        await using var stream = await source.OpenAsync(new Uri("https://downloads.magix.com/installer.exe"),
+            CancellationToken.None);
+        Assert.NotNull(stream);
+        await stream.CopyToAsync(destination);
+
+        Assert.Equal(1, handler.RequestCount);
+        Assert.Equal(new byte[] { 1, 2, 3 }, destination.ToArray());
     }
 
     private static CatalogRecord CreateFile(string name, string address, string? mimeType = null) => new("file", name, CatalogRecordKind.File)
@@ -76,13 +101,29 @@ public sealed class MagixCatalogFilesTests
     private sealed class AssetHandler(string headType, string getType) : HttpMessageHandler
     {
         internal int RequestCount { get; private set; }
+        internal bool BodyDisposed { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             RequestCount++;
-            var content = new ByteArrayContent(request.Method == HttpMethod.Head ? [] : [1, 2, 3]);
+            var content = request.Method == HttpMethod.Head
+                ? new ByteArrayContent([])
+                : new TrackedContent(() => BodyDisposed = true);
             content.Headers.ContentType = new MediaTypeHeaderValue(request.Method == HttpMethod.Head ? headType : getType);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+    }
+
+    private sealed class TrackedContent(Action disposed) : ByteArrayContent(new byte[] { 1, 2, 3 })
+    {
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                disposed();
+            }
+
+            base.Dispose(disposing);
         }
     }
 }

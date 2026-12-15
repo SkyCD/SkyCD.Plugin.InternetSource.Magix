@@ -23,7 +23,9 @@ internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] 
             throw new FileNotFoundException(path);
         }
 
-        await CatalogFiles.CopyAsync(address, destination, cancellationToken).ConfigureAwait(false);
+        await using var stream = await CatalogFiles.OpenAsync(address, cancellationToken).ConfigureAwait(false)
+            ?? throw new FileNotFoundException(path);
+        await stream.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose()

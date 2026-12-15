@@ -11,19 +11,23 @@ public sealed partial class MagixAccountSession : ICatalogFileSource
     async Task<bool> ICatalogFileSource.CanCopyFileAsync(CatalogRecord file, CancellationToken cancellationToken) =>
         await GetLegacyAddressAsync(file, cancellationToken).ConfigureAwait(false) is not null;
 
-    async Task ICatalogFileSource.CopyFileAsync(CatalogRecord file, Stream destination, CancellationToken cancellationToken)
+    async Task<Stream?> ICatalogFileSource.OpenCatalogItemAsStreamAsync(CatalogRecord file,
+        CancellationToken cancellationToken, bool forInspection)
     {
-        var address = await GetLegacyAddressAsync(file, cancellationToken).ConfigureAwait(false)
-            ?? throw new FileNotFoundException(null, file.Name);
-        await CatalogFiles.CopyAsync(address, destination, cancellationToken).ConfigureAwait(false);
+        if (forInspection)
+        {
+            return MagixCatalogFiles.GetInspectionSource(file) is { } source
+                ? await CatalogFiles.OpenAsync(source.Address, cancellationToken, source.MimeType).ConfigureAwait(false)
+                : null;
+        }
+
+        return await GetLegacyAddressAsync(file, cancellationToken).ConfigureAwait(false) is { } address
+            ? await CatalogFiles.OpenAsync(address, cancellationToken).ConfigureAwait(false)
+            : null;
     }
 
     bool ICatalogFileSource.CanInspect(CatalogRecord file) =>
         MagixCatalogFiles.GetInspectionSource(file) is not null;
-
-    Task<string?> ICatalogFileSource.CopyForInspectionAsync(CatalogRecord file, Stream destination,
-        Action downloading, CancellationToken cancellationToken) =>
-        CatalogFiles.CopyForInspectionAsync(file, destination, downloading, cancellationToken);
 
     private async Task<Uri?> GetLegacyAddressAsync(CatalogRecord file, CancellationToken cancellationToken) =>
         Equals(file.Properties.GetValueOrDefault("AccountProvider"), Provider) &&
