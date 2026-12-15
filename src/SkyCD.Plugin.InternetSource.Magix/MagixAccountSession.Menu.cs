@@ -21,14 +21,6 @@ public sealed partial class MagixAccountSession
         new(SignOutCommand, Text("menu.tools.magix.sign_out", "Sign out of MAGIX"), "Tools"),
     ];
 
-    public MenuCommandConfirmation? GetMenuConfirmation(string commandId, MenuCommandContext context) =>
-        commandId == SignOutCommand && context.Properties?.GetValueOrDefault("EntryId") is { } folderId &&
-        registered.ContainsKey(folderId)
-            ? new MenuCommandConfirmation(
-                Text("dialog.magix.sign_out.title", "Sign out of MAGIX"),
-                Text("dialog.magix.sign_out.question", "Sign out of the selected account? Imported catalog entries will remain."))
-            : null;
-
     public async Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
         CancellationToken cancellationToken = default)
     {
@@ -49,9 +41,15 @@ public sealed partial class MagixAccountSession
             return;
         }
 
+        if (!await ConfirmAccountActionAsync(
+                Text("dialog.magix.sign_out.title", "Sign out of MAGIX"),
+                Text("dialog.magix.sign_out.question", "Sign out of the selected account? Imported catalog entries will remain.")))
+        {
+            return;
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
-        if (context.ConfirmationGranted && registered.TryGetValue(folderId, out var selected) &&
-            ReferenceEquals(selected.Token, registration.Token))
+        if (registered.TryGetValue(folderId, out var selected) && ReferenceEquals(selected.Token, registration.Token))
         {
             await SignOutAsync(registration.AccountId, cancellationToken);
         }
