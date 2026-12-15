@@ -69,6 +69,25 @@ public sealed class MagixCatalogFilesTests
         Assert.Equal(requests == 2, handler.BodyDisposed);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InspectionReportsHttpFailures(bool failHead)
+    {
+        using var handler = new AssetHandler("application/pdf", "application/pdf",
+            headStatus: failHead ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK,
+            getStatus: failHead ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable);
+        using var client = new HttpClient(handler);
+        var source = new MagixCatalogFiles(client);
+
+        var failure = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            source.OpenAsync(new Uri("https://downloads.magix.com/manual.pdf"), CancellationToken.None, "application/pdf"));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
+        Assert.Equal(failHead ? 1 : 2, handler.RequestCount);
+        Assert.Equal(!failHead, handler.BodyDisposed);
+    }
+
     [Fact]
     public async Task OrdinaryDownloadUsesOneRequestWithoutCheckingTheMediaType()
     {
@@ -98,7 +117,8 @@ public sealed class MagixCatalogFilesTests
         }
     };
 
-    private sealed class AssetHandler(string headType, string getType) : HttpMessageHandler
+    private sealed class AssetHandler(string headType, string getType, HttpStatusCode headStatus = HttpStatusCode.OK,
+        HttpStatusCode getStatus = HttpStatusCode.OK) : HttpMessageHandler
     {
         internal int RequestCount { get; private set; }
         internal bool BodyDisposed { get; private set; }
@@ -110,7 +130,7 @@ public sealed class MagixCatalogFilesTests
                 ? new ByteArrayContent([])
                 : new TrackedContent(() => BodyDisposed = true);
             content.Headers.ContentType = new MediaTypeHeaderValue(request.Method == HttpMethod.Head ? headType : getType);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+            return Task.FromResult(new HttpResponseMessage(request.Method == HttpMethod.Head ? headStatus : getStatus) { Content = content });
         }
     }
 

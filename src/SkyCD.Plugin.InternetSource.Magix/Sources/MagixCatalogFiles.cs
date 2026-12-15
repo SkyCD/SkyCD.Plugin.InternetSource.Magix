@@ -52,7 +52,8 @@ internal sealed class MagixCatalogFiles(HttpClient client)
         using var head = new HttpRequestMessage(HttpMethod.Head, address);
         using var headers = await client.SendAsync(head, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
-        if (!headers.IsSuccessStatusCode || !MatchesMimeType(headers, expectedMimeType))
+        headers.EnsureSuccessStatusCode();
+        if (!MatchesMimeType(headers, expectedMimeType))
         {
             return null;
         }
@@ -61,7 +62,8 @@ internal sealed class MagixCatalogFiles(HttpClient client)
             .ConfigureAwait(false);
         try
         {
-            if (response.IsSuccessStatusCode && MatchesMimeType(response, expectedMimeType))
+            response.EnsureSuccessStatusCode();
+            if (MatchesMimeType(response, expectedMimeType))
             {
                 var content = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
                 return new MagixDownloadStream(content, response);

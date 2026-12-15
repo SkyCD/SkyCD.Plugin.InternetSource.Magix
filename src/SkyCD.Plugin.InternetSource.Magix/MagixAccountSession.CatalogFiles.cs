@@ -24,9 +24,6 @@ public sealed partial class MagixAccountSession : ICatalogFileSource
             : null;
     }
 
-    bool ICatalogFileSource.CanInspect(CatalogRecord file) =>
-        MagixCatalogFiles.GetInspectionSource(file) is not null;
-
     private async Task<Uri?> GetLegacyAddressAsync(CatalogRecord file, CancellationToken cancellationToken) =>
         Equals(file.Properties.GetValueOrDefault("AccountProvider"), Provider) &&
         file.ParentId is { } parentId &&
