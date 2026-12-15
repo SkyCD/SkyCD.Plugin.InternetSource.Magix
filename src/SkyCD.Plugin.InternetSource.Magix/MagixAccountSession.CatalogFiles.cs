@@ -8,11 +8,15 @@ public sealed partial class MagixAccountSession : ICatalogFileSource
 {
     private static readonly MagixCatalogFiles CatalogFiles = new(MagixCatalogFiles.Client);
 
-    bool ICatalogFileSource.CanCopyFile(CatalogRecord file) => GetLegacyAddress(file) is not null;
+    async Task<bool> ICatalogFileSource.CanCopyFileAsync(CatalogRecord file, CancellationToken cancellationToken) =>
+        await GetLegacyAddressAsync(file, cancellationToken).ConfigureAwait(false) is not null;
 
-    Task ICatalogFileSource.CopyFileAsync(CatalogRecord file, Stream destination, CancellationToken cancellationToken) =>
-        CatalogFiles.CopyAsync(GetLegacyAddress(file)
-            ?? throw new FileNotFoundException(null, file.Name), destination, cancellationToken);
+    async Task ICatalogFileSource.CopyFileAsync(CatalogRecord file, Stream destination, CancellationToken cancellationToken)
+    {
+        var address = await GetLegacyAddressAsync(file, cancellationToken).ConfigureAwait(false)
+            ?? throw new FileNotFoundException(null, file.Name);
+        await CatalogFiles.CopyAsync(address, destination, cancellationToken).ConfigureAwait(false);
+    }
 
     bool ICatalogFileSource.CanInspect(CatalogRecord file) =>
         MagixCatalogFiles.GetInspectionSource(file) is not null;
@@ -21,8 +25,10 @@ public sealed partial class MagixAccountSession : ICatalogFileSource
         Action downloading, CancellationToken cancellationToken) =>
         CatalogFiles.CopyForInspectionAsync(file, destination, downloading, cancellationToken);
 
-    private Uri? GetLegacyAddress(CatalogRecord file) =>
-        file.ParentId is { } parentId && catalog.GetDocument(parentId) is { } parent
+    private async Task<Uri?> GetLegacyAddressAsync(CatalogRecord file, CancellationToken cancellationToken) =>
+        Equals(file.Properties.GetValueOrDefault("AccountProvider"), Provider) &&
+        file.ParentId is { } parentId &&
+        await catalog.GetDocumentAsync(parentId, cancellationToken).ConfigureAwait(false) is { } parent
             ? MagixCatalogFiles.GetLegacyAddress(file, parent)
             : null;
 }

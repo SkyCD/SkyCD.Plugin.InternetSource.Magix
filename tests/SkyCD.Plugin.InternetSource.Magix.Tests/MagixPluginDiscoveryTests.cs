@@ -22,7 +22,7 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 public sealed class MagixPluginDiscoveryTests
 {
     [Fact]
-    public void LegacyFileSourceLooksUpTheParentById()
+    public async Task LegacyFileSourceLooksUpTheParentById()
     {
         var catalog = new TestCatalog();
         ICatalogFileSource source = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
@@ -46,10 +46,10 @@ public sealed class MagixPluginDiscoveryTests
             }
         };
 
-        Assert.False(source.CanCopyFile(file));
+        Assert.False(await source.CanCopyFileAsync(file, CancellationToken.None));
         catalog.Records.Add(account);
-        Assert.True(source.CanCopyFile(file));
-        Assert.False(source.CanCopyFile(file with { ParentId = "other" }));
+        Assert.True(await source.CanCopyFileAsync(file, CancellationToken.None));
+        Assert.False(await source.CanCopyFileAsync(file with { ParentId = "other" }, CancellationToken.None));
     }
 
     [Fact]
@@ -296,7 +296,8 @@ public sealed class MagixPluginDiscoveryTests
         public List<(ICatalogMediaToken Token, string RecordId)> Deletions { get; } = [];
         public string? OpenedCatalogPath => null;
 
-        public CatalogRecord? GetDocument(string id) => Records.FirstOrDefault(record => record.Id == id);
+        public Task<CatalogRecord?> GetDocumentAsync(string id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Records.FirstOrDefault(record => record.Id == id));
 
         public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
