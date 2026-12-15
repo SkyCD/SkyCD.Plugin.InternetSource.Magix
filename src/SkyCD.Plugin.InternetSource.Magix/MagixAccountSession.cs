@@ -25,19 +25,19 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
     private readonly INetworkAvailability networkAvailability;
     private readonly MagixSnapshotStore snapshotStore;
     private readonly ICatalogService catalog;
-    private readonly ITranslationProvider? translations;
+    private readonly ITranslationService? translations;
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(MagixAccountSession).Assembly, "SkyCD.Plugin.InternetSource.Magix.Translations.");
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
         IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogService catalog,
-        ITranslationProvider? translations = null, ITranslationRegistry? registry = null)
+        ITranslationService? translations = null)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
         this.catalog = catalog;
         this.translations = translations;
-        registry?.RegisterCatalog(Catalogs);
+        translations?.RegisterCatalog(Catalogs);
         snapshotStore = new MagixSnapshotStore(storage, protectedProperties);
     }
 
