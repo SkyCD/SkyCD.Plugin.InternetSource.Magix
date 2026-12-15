@@ -296,6 +296,8 @@ public sealed class MagixPluginDiscoveryTests
         public List<(ICatalogMediaToken Token, string RecordId)> Deletions { get; } = [];
         public string? OpenedCatalogPath => null;
 
+        public IQueryable<CatalogRecord> QueryDocuments() => Records.AsQueryable();
+
         public Task<CatalogRecord?> GetDocumentAsync(string id, CancellationToken cancellationToken = default) =>
             Task.FromResult(Records.FirstOrDefault(record => record.Id == id));
 
