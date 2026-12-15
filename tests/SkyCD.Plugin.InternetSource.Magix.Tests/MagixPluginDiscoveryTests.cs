@@ -214,14 +214,15 @@ public sealed class MagixPluginDiscoveryTests
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
         var token = new TestMediaToken();
-        await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
             Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = selected }
-        }, token, default);
+        };
+        await session.RegisterAsync(folder, token, default);
         var context = new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } };
 
         await Assert.ThrowsAsync<RemoteConnectionException>(() =>
-            session.RefreshAsync("magix-folder", token, progress: null, default));
+            session.RefreshAsync(folder, token, progress: null, default));
         Assert.Single(catalog.Upserts);
         Assert.Empty(catalog.Deletions);
         await session.ExecuteMenuCommandAsync("magix.source.sign_out", context);
@@ -252,12 +253,13 @@ public sealed class MagixPluginDiscoveryTests
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
         var token = new TestMediaToken();
-        await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
             Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = accountId }
-        }, token, default);
+        };
+        await session.RegisterAsync(folder, token, default);
 
-        await session.RefreshAsync("magix-folder", token, progress: null, default);
+        await session.RefreshAsync(folder, token, progress: null, default);
 
         Assert.Equal(1, confirm.Questions);
         Assert.Empty(catalog.Upserts);

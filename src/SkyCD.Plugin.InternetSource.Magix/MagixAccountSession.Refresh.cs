@@ -6,9 +6,10 @@ namespace SkyCD.Plugin.InternetSource.Magix;
 
 public sealed partial class MagixAccountSession
 {
-    public async Task RefreshAsync(string folderId, ICatalogMediaToken token, IProgress<int>? progress,
+    public async Task RefreshAsync(CatalogRecord folder, ICatalogMediaToken token, IProgress<int>? progress,
         CancellationToken cancellationToken)
     {
+        var folderId = folder.Id;
         if (!registered.TryGetValue(folderId, out var registration) || !ReferenceEquals(registration.Token, token))
         {
             return;
