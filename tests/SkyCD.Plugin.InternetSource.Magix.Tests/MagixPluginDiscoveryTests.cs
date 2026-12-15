@@ -189,7 +189,7 @@ public sealed class MagixPluginDiscoveryTests
     }
 
     [Fact]
-    public async Task MenuSignOutClearsOnlyTheSelectedAccountsCredentialsAfterConfirmation()
+    public async Task MenuSignOutRequestsConfirmationAndClearsOnlyTheSelectedAccountsCredentials()
     {
         var storage = new MagixSnapshotStoreTests.TestStorage();
         var protection = new MagixSnapshotStoreTests.TestProperties();
@@ -201,10 +201,8 @@ public sealed class MagixPluginDiscoveryTests
             ["Music Maker"], products), default);
         store.Save(new MagixSnapshot(other, "other", "different browser state", DateTimeOffset.UtcNow, []), default);
         var catalog = new TestCatalog();
-        var confirm = new TestDialogs();
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
-            storage, protection, catalog)
-        { ConfirmAccountActionAsync = confirm.AskAsync };
+            storage, protection, catalog);
         var token = new TestMediaToken();
         await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
@@ -216,11 +214,16 @@ public sealed class MagixPluginDiscoveryTests
             session.RefreshAsync("magix-folder", token, progress: null, default));
         Assert.Single(catalog.Upserts);
         Assert.Empty(catalog.Deletions);
+        var request = Assert.IsType<MenuCommandConfirmation>(session.GetMenuConfirmation("magix.source.sign_out", context));
+        Assert.Equal("Sign out of MAGIX", request.Title);
+        Assert.Null(session.GetMenuConfirmation("magix.source.sign_out", new MenuCommandContext()));
         await session.ExecuteMenuCommandAsync("magix.source.sign_out", context);
         Assert.NotNull(store.Read(default, selected)?.BrowserState);
-
-        confirm.Answer = QuestionResult.Yes;
-        await session.ExecuteMenuCommandAsync("magix.source.sign_out", context);
+        await session.ExecuteMenuCommandAsync("magix.source.sign_out", new MenuCommandContext
+        {
+            Properties = context.Properties,
+            ConfirmationGranted = true
+        });
 
         var snapshot = Assert.IsType<MagixSnapshot>(store.Read(default, selected));
         Assert.Null(snapshot.BrowserState);
