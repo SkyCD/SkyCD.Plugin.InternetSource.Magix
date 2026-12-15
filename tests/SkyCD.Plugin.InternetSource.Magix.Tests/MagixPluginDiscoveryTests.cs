@@ -90,27 +90,31 @@ public sealed class MagixPluginDiscoveryTests
     [Fact]
     public async Task OfflineSignInErrorUsesTheRegisteredPluginCatalog()
     {
-        var registry = new RecordingRegistry();
+        var translations = new LithuanianTranslations();
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
             new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), new TestCatalog(),
-            translations: new LithuanianTranslations(), registry: registry);
+            translations: translations);
 
         Assert.Single(typeof(MagixAccountSession).GetConstructors());
-        var catalog = Assert.IsType<EmbeddedTranslationCatalog>(registry.Catalog);
+        var catalog = Assert.IsType<EmbeddedTranslationCatalog>(translations.Catalog);
         Assert.Contains("sign_in_offline:", catalog.GetCatalog("en"));
         Assert.Contains(LithuanianTranslations.Offline, catalog.GetCatalog("lt"));
         Assert.Equal(LithuanianTranslations.Offline, (await session.ConnectAsync()).Error);
     }
 
-    private sealed class RecordingRegistry : ITranslationRegistry
+    private sealed class LithuanianTranslations : ITranslationService
     {
         public EmbeddedTranslationCatalog? Catalog { get; private set; }
 
         public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Catalog = catalog;
-    }
 
-    private sealed class LithuanianTranslations : ITranslationProvider
-    {
+        public System.Collections.Generic.IReadOnlyList<SkyCD.SDK.Capabilities.AutoTranslation.ConfiguredAutomaticTranslator>
+            ConfiguredAutomaticTranslators => [];
+
+        public System.Threading.Tasks.Task<string> DoAutomaticTranslatationAsync(string serviceId, string text,
+            string? langFrom, string langTo, System.Threading.CancellationToken cancellationToken = default)
+            => throw new System.NotSupportedException();
+
         internal const string Offline = "Be interneto ryšio prisijungti prie „MAGIX“ negalima.";
 
         public IReadOnlyDictionary<string, string> GetTranslations() => new Dictionary<string, string>();
