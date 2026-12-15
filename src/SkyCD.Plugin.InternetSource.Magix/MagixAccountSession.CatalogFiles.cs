@@ -1,6 +1,7 @@
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
@@ -8,13 +9,10 @@ public sealed partial class MagixAccountSession : ICatalogFileSource
 {
     private static readonly MagixCatalogFiles CatalogFiles = new(MagixCatalogFiles.Client);
 
-    async Task<bool> ICatalogFileSource.CanCopyFileAsync(CatalogRecord file, CancellationToken cancellationToken) =>
-        await GetLegacyAddressAsync(file, cancellationToken).ConfigureAwait(false) is not null;
-
     async Task<Stream?> ICatalogFileSource.OpenCatalogItemAsStreamAsync(CatalogRecord file,
-        CancellationToken cancellationToken, bool forInspection)
+        CancellationToken cancellationToken)
     {
-        if (forInspection)
+        if (file.Properties.ContainsKey(KnownPropertyKeys.MimeType))
         {
             return MagixCatalogFiles.GetInspectionSource(file) is { } source
                 ? await CatalogFiles.OpenAsync(source.Address, cancellationToken, source.MimeType).ConfigureAwait(false)

@@ -27,7 +27,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.77, 3.0.0-alpha.77]",
         "resolved": "3.0.0-alpha.77",
-        "contentHash": "JYOh9Vs+B7q4GaMX/xSf+PqEaguRc1T2Kb9xCVBk+5U4kb/h92b1RTPmPfK5HNg2TOqmiaRQWPBhXqmpJA7btg=="
+        "contentHash": "w4ylo7nl3naLu3lapFDMNuPsOXt9q/ukNjv4wTv9hpmsMcai5GoPhErol6STwzoLGyTn7BhjrTmk6pHfSRsMuw=="
       },
       "xunit": {
         "type": "Direct",

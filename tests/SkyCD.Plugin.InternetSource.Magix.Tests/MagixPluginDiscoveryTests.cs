@@ -22,7 +22,7 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 public sealed class MagixPluginDiscoveryTests
 {
     [Fact]
-    public async Task LegacyFileSourceLooksUpTheParentById()
+    public async Task LegacyFileSourceRejectsMissingOrMismatchedAccountsBeforeOpening()
     {
         var catalog = new TestCatalog();
         ICatalogFileSource source = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
@@ -46,10 +46,16 @@ public sealed class MagixPluginDiscoveryTests
             }
         };
 
-        Assert.False(await source.CanCopyFileAsync(file, CancellationToken.None));
-        catalog.Records.Add(account);
-        Assert.True(await source.CanCopyFileAsync(file, CancellationToken.None));
-        Assert.False(await source.CanCopyFileAsync(file with { ParentId = "other" }, CancellationToken.None));
+        Assert.Null(await source.OpenCatalogItemAsStreamAsync(file, CancellationToken.None));
+        catalog.Records.Add(account with
+        {
+            Properties = new Dictionary<string, object?>
+            {
+                ["AccountProvider"] = "magix",
+                ["AccountKey"] = "another-account"
+            }
+        });
+        Assert.Null(await source.OpenCatalogItemAsStreamAsync(file, CancellationToken.None));
     }
 
     [Fact]
