@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System.Security.Cryptography;
 using System.Text;
 using SkyCD.Plugin.InternetSource.Magix.Models;
@@ -8,11 +9,7 @@ namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] products)
     : IRemoteCatalogFileSession
 {
-    private static readonly HttpClient AssetClient = new(new HttpClientHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false
-    });
+    private static readonly MagixCatalogFiles CatalogFiles = new(MagixCatalogFiles.Client);
     private readonly RemoteEntry[] entries = BuildEntries(rootPath, products);
 
     public IReadOnlyList<RemoteEntry> ListDirectory(string path) =>
@@ -26,10 +23,8 @@ internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] 
             throw new FileNotFoundException(path);
         }
 
-        using var response = await AssetClient.GetAsync(address, HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        await response.Content.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+        await using var stream = await CatalogFiles.OpenAsync(address, cancellationToken).ConfigureAwait(false);
+        await stream.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose()
@@ -83,6 +78,17 @@ internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] 
         if (serial is not null)
         {
             properties["Serial number"] = serial;
+        }
+
+        var icon = Path.GetExtension(name).ToLowerInvariant() switch
+        {
+            ".exe" => "installer",
+            ".pdf" => "pdf-document",
+            _ => null
+        };
+        if (icon is not null)
+        {
+            properties[KnownPropertyKeys.Icon] = icon;
         }
 
         var safeName = name.Replace('/', '_').Replace('\\', '_');

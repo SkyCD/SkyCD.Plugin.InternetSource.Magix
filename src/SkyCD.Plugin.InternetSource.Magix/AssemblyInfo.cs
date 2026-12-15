@@ -1,4 +1,4 @@
-using SkyCD.SDK.Lifecycle;
+using SkyCD.SDK.Attributes;
 
 [assembly: PluginId("SkyCD.Plugin.InternetSource.Magix")]
 [assembly: MinHostVersion("3.0.0")]

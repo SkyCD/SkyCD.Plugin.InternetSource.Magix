@@ -1,7 +1,6 @@
 menu:
   tools:
     magix:
-      refresh: "Refresh MAGIX products"
       sign_out: "Sign out of MAGIX"
 dialog:
   magix:

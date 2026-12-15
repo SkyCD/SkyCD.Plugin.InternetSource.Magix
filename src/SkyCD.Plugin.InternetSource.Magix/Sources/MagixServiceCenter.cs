@@ -10,8 +10,6 @@ internal static class MagixServiceCenter
 
     internal static async Task<ConnectedAccount?> ConnectAsync(CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromMinutes(5));
         ConnectedAccount? result = null;
         var cookies = await MagixSignInWindow.SignInAsync(new Uri(Portal + "quickregister"), async (captured, cancel) =>
         {
@@ -24,7 +22,7 @@ internal static class MagixServiceCenter
             var (fingerprint, email) = await MagixHttpRefresh.ReadIdentityAsync(state, cancel);
             result = new ConnectedAccount(names, state, fingerprint, email, products);
             return true;
-        }, timeout.Token);
+        }, cancellationToken);
 
         return cookies is null ? null : result;
     }

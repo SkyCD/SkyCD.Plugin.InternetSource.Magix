@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System;
 using System.Reflection;
 using System.Collections.Generic;
@@ -9,7 +10,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Lifecycle;
+using SkyCD.SDK.Attributes;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities.Menu;
@@ -20,6 +21,45 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 
 public sealed class MagixPluginDiscoveryTests
 {
+    [Fact]
+    public async Task LegacyFileSourceRejectsMissingOrMismatchedAccountsBeforeOpening()
+    {
+        var catalog = new TestCatalog();
+        ICatalogFileSource source = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
+            new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), catalog);
+        var account = new CatalogRecord("account", "Account", CatalogRecordKind.Folder)
+        {
+            Properties = new Dictionary<string, object?>
+            {
+                ["AccountProvider"] = "magix",
+                ["AccountKey"] = "account"
+            }
+        };
+        var file = new CatalogRecord("manual", "manual.pdf", CatalogRecordKind.File)
+        {
+            ParentId = account.Id,
+            Properties = new Dictionary<string, object?>
+            {
+                ["AccountProvider"] = "magix",
+                ["AccountKey"] = "account",
+                ["URL"] = "https://downloads.magix.com/manual.pdf"
+            }
+        };
+
+        await Assert.ThrowsAsync<CatalogFileSourceNotSupportedException>(() =>
+            source.OpenCatalogItemAsStreamAsync(file, CancellationToken.None));
+        catalog.Records.Add(account with
+        {
+            Properties = new Dictionary<string, object?>
+            {
+                ["AccountProvider"] = "magix",
+                ["AccountKey"] = "another-account"
+            }
+        });
+        await Assert.ThrowsAsync<CatalogFileSourceNotSupportedException>(() =>
+            source.OpenCatalogItemAsStreamAsync(file, CancellationToken.None));
+    }
+
     [Fact]
     public void AssemblyExposesTheLiveSourceCapabilityAndStablePluginId()
     {
@@ -173,14 +213,16 @@ public sealed class MagixPluginDiscoveryTests
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
-        await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        var token = new TestMediaToken();
+        var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
             Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = selected }
-        }, new TestMediaToken(), default);
+        };
+        await session.RegisterAsync(folder, token, default);
         var context = new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } };
 
         await Assert.ThrowsAsync<RemoteConnectionException>(() =>
-            session.ExecuteMenuCommandAsync("magix.source.refresh", context));
+            session.RefreshAsync(folder, token, progress: null, default));
         Assert.Single(catalog.Upserts);
         Assert.Empty(catalog.Deletions);
         await session.ExecuteMenuCommandAsync("magix.source.sign_out", context);
@@ -210,13 +252,14 @@ public sealed class MagixPluginDiscoveryTests
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
-        await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        var token = new TestMediaToken();
+        var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
             Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = accountId }
-        }, new TestMediaToken(), default);
+        };
+        await session.RegisterAsync(folder, token, default);
 
-        await session.ExecuteMenuCommandAsync("magix.source.refresh",
-            new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } });
+        await session.RefreshAsync(folder, token, progress: null, default);
 
         Assert.Equal(1, confirm.Questions);
         Assert.Empty(catalog.Upserts);
@@ -262,6 +305,11 @@ public sealed class MagixPluginDiscoveryTests
         public List<(ICatalogMediaToken Token, CatalogRecord Record)> Upserts { get; } = [];
         public List<(ICatalogMediaToken Token, string RecordId)> Deletions { get; } = [];
         public string? OpenedCatalogPath => null;
+
+        public IQueryable<CatalogRecord> QueryDocuments() => Records.AsQueryable();
+
+        public Task<CatalogRecord?> GetDocumentAsync(string id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Records.FirstOrDefault(record => record.Id == id));
 
         public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)

@@ -1,7 +1,6 @@
 menu:
   tools:
     magix:
-      refresh: "Atnaujinti MAGIX produktus"
       sign_out: "Atsijungti nuo MAGIX"
 dialog:
   magix:
