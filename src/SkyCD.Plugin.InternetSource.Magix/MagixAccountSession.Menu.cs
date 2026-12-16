@@ -14,7 +14,7 @@ public sealed partial class MagixAccountSession
     internal Func<string, string, Task<bool>> ConfirmAccountActionAsync { get; init; } = async (title, question) =>
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime &&
         await Dispatcher.UIThread.InvokeAsync(() => QuestionDialog.AskAsync(title, question, icon: QuestionIcon.Question))
-            == QuestionResult.Yes;
+            == SkyCD.UI.Dialogs.QuestionResult.Yes;
 
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
     [
