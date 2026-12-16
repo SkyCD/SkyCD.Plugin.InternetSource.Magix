@@ -98,5 +98,5 @@ recorded in the catalog. When either check fails it stops instead of transferrin
   workflow builds the package, publishes it to GitHub Packages, and attaches it to the GitHub
   Release, and the Pages workflow regenerates the marketplace manifest.
 
-This plugin is BSD-2-Clause licensed. See [LICENSE](LICENSE). MAGIX and the MAGIX Service Center are
+MAGIX and the MAGIX Service Center are
 products of their respective owners; this plugin is not affiliated with them.
