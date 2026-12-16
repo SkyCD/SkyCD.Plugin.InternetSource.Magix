@@ -64,9 +64,9 @@ account. The plugin contributes no settings page of its own; the account list on
 the only choice it asks for.
 
 SkyCD can also inspect the downloads, for example a PDF manual, to collect metadata and a preview
-page. Before it transfers such a file it checks that the address is an HTTPS download on a
-`magix.com` host and that the file type the server reports matches the type recorded in the catalog,
-and it stops instead of transferring the file when they do not match.
+page. Before it transfers such a file it checks that the address is a download over an encrypted web
+connection on a `magix.com` host, and that the file type the server reports matches the type
+recorded in the catalog. When either check fails it stops instead of transferring the file.
 
 ## Sign-in and connection problems
 
