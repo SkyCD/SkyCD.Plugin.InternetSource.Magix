@@ -17,7 +17,7 @@
         <PackageReference Include="AngleSharp" Version="1.10.4" />
         <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" PrivateAssets="all" />
-        <PackageReference Include="SkyCD.UI.Components" Version="[0.1.0-alpha.13]" PrivateAssets="all" />
+        <PackageReference Include="SkyCD.UI.Components" Version="[0.1.0-alpha.16]" PrivateAssets="all" />
         <InternalsVisibleTo Include="SkyCD.Plugin.InternetSource.Magix.Tests" />
         <EmbeddedResource Include="Translations/*.yaml" />
         <EmbeddedResource Include="Assets/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico" />
