@@ -3,6 +3,7 @@ using System.Linq;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Tests;

@@ -9,7 +9,9 @@ using System.Threading;
 using SkyCD.SDK.Capabilities.Catalog;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Sources.Exceptions;
 using SkyCD.SDK.Attributes;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Localization;
@@ -303,8 +305,13 @@ public sealed class MagixPluginDiscoveryTests
 
     private sealed class TestMediaToken : ICatalogMediaToken;
 
-    private sealed class TestCatalog : ICatalogService
+    private sealed class TestCatalog : ICatalogService, ICatalogRepository
     {
+        public string Id => "test";
+        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
+        public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
+        public void Dispose() { }
+
         public List<CatalogRecord> Records { get; } = [];
         public List<(ICatalogMediaToken Token, CatalogRecord Record)> Upserts { get; } = [];
         public List<(ICatalogMediaToken Token, string RecordId)> Deletions { get; } = [];
