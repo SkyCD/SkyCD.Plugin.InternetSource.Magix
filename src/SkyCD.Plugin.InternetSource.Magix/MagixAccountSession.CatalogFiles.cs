@@ -1,6 +1,7 @@
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Sources.Exceptions;
 using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
@@ -24,10 +25,13 @@ public sealed partial class MagixAccountSession
             : throw new CatalogFileSourceNotSupportedException(file.Name);
     }
 
-    private async Task<Uri?> GetLegacyAddressAsync(CatalogRecord file, CancellationToken cancellationToken) =>
-        Equals(file.Properties.GetValueOrDefault("AccountProvider"), Provider) &&
+    private async Task<Uri?> GetLegacyAddressAsync(CatalogRecord file, CancellationToken cancellationToken)
+    {
+        using var repository = catalog.GetCatalogRepository();
+        return Equals(file.Properties.GetValueOrDefault("AccountProvider"), Provider) &&
         file.ParentId is { } parentId &&
-        await catalog.GetDocumentAsync(parentId, cancellationToken).ConfigureAwait(false) is { } parent
+        await repository.GetDocumentAsync(parentId, cancellationToken).ConfigureAwait(false) is { } parent
             ? MagixCatalogFiles.GetLegacyAddress(file, parent)
             : null;
+    }
 }

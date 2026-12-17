@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 

@@ -107,6 +107,7 @@ public sealed partial class MagixAccountSession
     {
         using var session = new MagixRemoteSession("/" + accountId, products);
         var records = session.ListDirectory("/" + accountId);
+        using var repository = catalog.GetCatalogRepository();
         var activeIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var record in records)
         {
@@ -117,12 +118,12 @@ public sealed partial class MagixAccountSession
 
             var transferPath = "/" + folderId + "/" + recordId;
             activeIds.Add(transferPath);
-            await catalog.UpsertAsync(token,
+            await repository.UpsertAsync(token,
                 new CatalogRecord(transferPath, record.Name, CatalogRecordKind.File) { Properties = record.Properties },
                 cancellationToken).ConfigureAwait(false);
         }
 
-        await foreach (var record in catalog.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
+        await foreach (var record in repository.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
         {
             if (record.ParentId == folderId &&
                 record.Properties.GetValueOrDefault("AccountProvider") is "magix" &&
@@ -131,7 +132,7 @@ public sealed partial class MagixAccountSession
                 var transferPath = "/" + folderId + "/" + recordId;
                 if (!activeIds.Contains(transferPath))
                 {
-                    await catalog.DeleteAsync(token, transferPath, cancellationToken).ConfigureAwait(false);
+                    await repository.DeleteAsync(token, transferPath, cancellationToken).ConfigureAwait(false);
                 }
             }
         }

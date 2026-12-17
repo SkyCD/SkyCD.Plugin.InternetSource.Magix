@@ -8,6 +8,7 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 using SkyCD.SDK.Capabilities.Menu;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
