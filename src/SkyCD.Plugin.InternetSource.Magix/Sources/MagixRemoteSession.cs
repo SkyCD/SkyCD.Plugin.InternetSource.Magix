@@ -65,10 +65,10 @@ internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] 
     private static RemoteEntry CreateEntry(string rootPath, string name, string recordId, Uri? url, string? serial,
         string? productName = null)
     {
-        var properties = new Dictionary<string, object?> { [KnownPropertyKeys.AccountRecordId] = recordId, [KnownPropertyKeys.AccountProvider] = "magix" };
+        var properties = new Dictionary<string, object?>();
         if (productName is not null)
         {
-            properties[KnownPropertyKeys.AccountProduct] = productName;
+            properties[KnownPropertyKeys.Title] = productName;
         }
 
         if (url is not null)

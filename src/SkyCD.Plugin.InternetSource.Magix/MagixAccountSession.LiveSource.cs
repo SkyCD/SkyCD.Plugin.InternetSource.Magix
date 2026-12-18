@@ -1,3 +1,4 @@
+using SkyCD.Plugin.InternetSource.Magix.Configuration;
 using SkyCD.SDK.Properties;
 using System.Collections.Concurrent;
 using SkyCD.Plugin.InternetSource.Magix.Models;
@@ -11,12 +12,15 @@ namespace SkyCD.Plugin.InternetSource.Magix;
 
 public sealed partial class MagixAccountSession
 {
+    internal const string SourcePluginId = "SkyCD.Plugin.InternetSource.Magix";
     private const string FolderType = "magix.account";
     private const string AutomaticSyncSetting = "skycd.remote_sync_enabled";
     private const string AccountIdSetting = "skycd.magix_account_id";
     private readonly ConcurrentDictionary<string, (ICatalogMediaToken Token, string AccountId)> registered = new(StringComparer.Ordinal);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
+
+    public System.Type ConfigurationModelType => typeof(MagixSourceConfiguration);
 
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = [FolderType];
 
@@ -72,7 +76,8 @@ public sealed partial class MagixAccountSession
 
     public async Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
     {
-        if (folder.Properties.GetValueOrDefault(AccountIdSetting) is not string accountId ||
+        var configuration = (MagixSourceConfiguration)LiveSourceConfiguration.Parse(folder, ConfigurationModelType);
+        if (configuration.AccountId is not string accountId ||
             !Guid.TryParseExact(accountId, "N", out _))
         {
             return;
@@ -112,12 +117,7 @@ public sealed partial class MagixAccountSession
         var activeIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var record in records)
         {
-            if (record.Properties?.GetValueOrDefault(KnownPropertyKeys.AccountRecordId) is not string recordId)
-            {
-                continue;
-            }
-
-            var transferPath = "/" + folderId + "/" + recordId;
+            var transferPath = "/" + folderId + "/" + Path.GetFileName(record.FullName);
             activeIds.Add(transferPath);
             await repository.UpsertAsync(token,
                 new CatalogRecord(transferPath, record.Name, CatalogRecordKind.File) { Properties = record.Properties },
@@ -127,10 +127,9 @@ public sealed partial class MagixAccountSession
         await foreach (var record in repository.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
         {
             if (record.ParentId == folderId &&
-                record.Properties.GetValueOrDefault(KnownPropertyKeys.AccountProvider) is "magix" &&
-                record.Properties.GetValueOrDefault(KnownPropertyKeys.AccountRecordId) is string recordId)
+                record.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceOwner) is SourcePluginId &&
+                record.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceRecordId) is string transferPath)
             {
-                var transferPath = "/" + folderId + "/" + recordId;
                 if (!activeIds.Contains(transferPath))
                 {
                     await repository.DeleteAsync(token, transferPath, cancellationToken).ConfigureAwait(false);

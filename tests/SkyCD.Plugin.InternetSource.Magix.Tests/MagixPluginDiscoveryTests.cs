@@ -33,7 +33,7 @@ public sealed class MagixPluginDiscoveryTests
         {
             Properties = new Dictionary<string, object?>
             {
-                [KnownPropertyKeys.AccountProvider] = "magix",
+                [KnownPropertyKeys.LiveSourceOwner] = MagixAccountSession.SourcePluginId,
                 ["URL"] = "https://downloads.magix.com/manual.pdf"
             }
         };
@@ -151,7 +151,7 @@ public sealed class MagixPluginDiscoveryTests
         var old = new CatalogRecord("old", "Old product", CatalogRecordKind.File)
         {
             ParentId = "magix-folder",
-            Properties = new Dictionary<string, object?> { [KnownPropertyKeys.AccountProvider] = "magix", [KnownPropertyKeys.AccountRecordId] = "stale" },
+            Properties = new Dictionary<string, object?> { [KnownPropertyKeys.LiveSourceOwner] = MagixAccountSession.SourcePluginId, [KnownPropertyKeys.LiveSourceRecordId] = "/magix-folder/stale" },
         };
         catalog.Records.Add(old);
         catalog.Records.Add(old with { Id = "unrelated", ParentId = "other-folder" });
@@ -161,16 +161,15 @@ public sealed class MagixPluginDiscoveryTests
 
         await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
-            Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = accountId },
+            Properties = new Dictionary<string, object?> { [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?> { ["skycd.magix_account_id"] = accountId } },
         }, token, CancellationToken.None);
 
         Assert.Collection(catalog.Upserts, update =>
         {
             Assert.Same(token, update.Token);
             Assert.Equal("Music Maker.exe", update.Record.Name);
-            Assert.Equal("magix:license:music-maker", update.Record.Properties[KnownPropertyKeys.AccountRecordId]);
-            Assert.Equal("magix", update.Record.Properties[KnownPropertyKeys.AccountProvider]);
-            Assert.Equal("Music Maker", update.Record.Properties[KnownPropertyKeys.AccountProduct]);
+            Assert.Equal("/magix-folder/magix:license:music-maker", update.Record.Id);
+            Assert.Equal("Music Maker", update.Record.Properties[KnownPropertyKeys.Title]);
         });
         Assert.Equal((token, "/magix-folder/stale"), Assert.Single(catalog.Deletions));
         var files = Assert.IsAssignableFrom<IRemoteCatalogFileSession>(session);
@@ -202,7 +201,7 @@ public sealed class MagixPluginDiscoveryTests
         var token = new TestMediaToken();
         var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
-            Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = selected }
+            Properties = new Dictionary<string, object?> { [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?> { ["skycd.magix_account_id"] = selected } }
         };
         await session.RegisterAsync(folder, token, default);
         var context = new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } };
@@ -241,7 +240,7 @@ public sealed class MagixPluginDiscoveryTests
         var token = new TestMediaToken();
         var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
-            Properties = new Dictionary<string, object?> { ["skycd.magix_account_id"] = accountId }
+            Properties = new Dictionary<string, object?> { [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?> { ["skycd.magix_account_id"] = accountId } }
         };
         await session.RegisterAsync(folder, token, default);
 

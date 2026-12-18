@@ -26,7 +26,7 @@ internal sealed class MagixCatalogFiles(HttpClient client)
 
     private static Uri? GetAddress(CatalogRecord file) =>
         file.Kind == CatalogRecordKind.File &&
-        Equals(file.Properties.GetValueOrDefault(KnownPropertyKeys.AccountProvider), "magix") &&
+        Equals(file.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceOwner), MagixAccountSession.SourcePluginId) &&
         Uri.TryCreate(file.Properties.GetValueOrDefault("URL") as string, UriKind.Absolute, out var address) &&
         address.Scheme == Uri.UriSchemeHttps && address.IsDefaultPort &&
         address.Host.EndsWith(".magix.com", StringComparison.OrdinalIgnoreCase) &&

@@ -110,7 +110,7 @@ public sealed class MagixCatalogFilesTests
         ParentId = "account",
         Properties = new Dictionary<string, object?>
         {
-            [KnownPropertyKeys.AccountProvider] = "magix",
+            [KnownPropertyKeys.LiveSourceOwner] = MagixAccountSession.SourcePluginId,
             [KnownPropertyKeys.MimeType] = mimeType,
             ["URL"] = address
         }
