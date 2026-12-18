@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System;
 using System.Linq;
 using SkyCD.Plugin.InternetSource.Magix.Models;
@@ -32,14 +33,14 @@ public sealed class MagixRemoteSessionTests
             Assert.Equal("Example.exe", entry.Name);
             Assert.Equal("test-serial", entry.Properties!["Serial number"]);
             Assert.Equal(installer.AbsoluteUri, entry.Properties["URL"]);
-            Assert.Equal("magix:license:example", entry.Properties["AccountRecordId"]);
-            Assert.Equal("Example", entry.Properties["AccountProduct"]);
+            Assert.Equal("/account/magix:license:example", entry.FullName);
+            Assert.Equal("Example", entry.Properties[KnownPropertyKeys.Title]);
         }, entry =>
         {
             Assert.Equal("manual.pdf", entry.Name);
             Assert.Equal(manual.AbsoluteUri, entry.Properties!["URL"]);
             Assert.False(entry.Properties.ContainsKey("Serial number"));
-            Assert.False(entry.Properties.ContainsKey("AccountProduct"));
+            Assert.False(entry.Properties.ContainsKey(KnownPropertyKeys.Title));
         });
 
         using var reopened = new MagixRemoteSession("/account", products);

@@ -10,6 +10,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
@@ -20,7 +21,7 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
 
     private const string SessionProperty = "skycd.magix_session";
 
-    public string[] SecretPropertiesNames => [SessionProperty, "Serial number"];
+    public string[] SecretPropertiesNames => [SessionProperty, $"{KnownPropertyKeys.LiveSourceConfiguration}.{SessionSetting}", "Serial number"];
 
     private readonly IPluginIconResolver iconResolver;
     private readonly INetworkAvailability networkAvailability;
@@ -215,10 +216,12 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
         return accountId;
     }
 
+    internal Func<string, CancellationToken, Task<(string[]? Names, string? State, MagixProductDetails[]? Products)>> ReadSessionAsync { get; init; } = MagixHttpRefresh.ReadAsync;
+
     private async Task<MagixSnapshot> RefreshSnapshotAsync(MagixSnapshot snapshot, string state,
         CancellationToken cancellationToken, bool selectAccount)
     {
-        var (names, renewedState, products) = await MagixHttpRefresh.ReadAsync(state, cancellationToken)
+        var (names, renewedState, products) = await ReadSessionAsync(state, cancellationToken)
             .ConfigureAwait(false);
         var next = names is null
             ? snapshot with { BrowserState = null }

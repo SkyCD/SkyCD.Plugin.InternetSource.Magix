@@ -12,14 +12,6 @@ internal sealed class MagixCatalogFiles(HttpClient client)
         UseCookies = false
     });
 
-    internal static Uri? GetLegacyAddress(CatalogRecord file, CatalogRecord parent) =>
-        file.ParentId == parent.Id && parent.Kind == CatalogRecordKind.Folder &&
-        Equals(parent.Properties.GetValueOrDefault("AccountProvider"), "magix") &&
-        parent.Properties.GetValueOrDefault("AccountKey") is string { Length: > 0 } account &&
-        Equals(file.Properties.GetValueOrDefault("AccountKey"), account)
-            ? GetAddress(file)
-            : null;
-
     internal static (Uri Address, string MimeType)? GetInspectionSource(CatalogRecord file)
     {
         var address = GetAddress(file);
@@ -34,7 +26,8 @@ internal sealed class MagixCatalogFiles(HttpClient client)
 
     private static Uri? GetAddress(CatalogRecord file) =>
         file.Kind == CatalogRecordKind.File &&
-        Equals(file.Properties.GetValueOrDefault("AccountProvider"), "magix") &&
+        file.Properties.GetValueOrDefault(MagixRemoteSession.RecordIdProperty) is string recordId &&
+        recordId.StartsWith("magix:license:", StringComparison.Ordinal) &&
         Uri.TryCreate(file.Properties.GetValueOrDefault("URL") as string, UriKind.Absolute, out var address) &&
         address.Scheme == Uri.UriSchemeHttps && address.IsDefaultPort &&
         address.Host.EndsWith(".magix.com", StringComparison.OrdinalIgnoreCase) &&

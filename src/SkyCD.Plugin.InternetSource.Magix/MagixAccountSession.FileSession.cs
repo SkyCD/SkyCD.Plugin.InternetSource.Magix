@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 
@@ -7,16 +8,20 @@ public sealed partial class MagixAccountSession
 {
     IReadOnlyList<RemoteEntry> IRemoteCatalogSession.ListDirectory(string path)
     {
-        var (location, _) = ResolveFilePath(path);
+        var (location, _, _, _) = ResolveFilePath(path);
         using var session = Connect(location, CancellationToken.None);
         return session.ListDirectory(location.Path);
     }
 
     async Task IRemoteCatalogFileSession.CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
     {
-        var (location, recordPath) = ResolveFilePath(path);
+        var (location, recordPath, folderId, token) = ResolveFilePath(path);
         using var session = await Task.Run(() => Connect(location, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
+        if (snapshotStore.Read(cancellationToken, GetAccountId(location)) is { BrowserState: { } state })
+        {
+            await PersistSessionAsync(folderId, token, state, cancellationToken).ConfigureAwait(false);
+        }
         if (session is not IRemoteCatalogFileSession files)
         {
             throw new RemotePlatformNotSupportedException(Scheme);
@@ -27,7 +32,7 @@ public sealed partial class MagixAccountSession
 
     void IDisposable.Dispose() => registered.Clear();
 
-    private (RemoteLocation Location, string RecordPath) ResolveFilePath(string path)
+    private (RemoteLocation Location, string RecordPath, string FolderId, ICatalogMediaToken Token) ResolveFilePath(string path)
     {
         if (path.Length < 3 || !path.StartsWith('/'))
         {
@@ -48,6 +53,6 @@ public sealed partial class MagixAccountSession
         }
 
         return (new RemoteLocation(Scheme, "account", DefaultPort, accountPath, "magix://account" + accountPath, DefaultTlsMode),
-            accountPath + "/" + recordId);
+            accountPath + "/" + recordId, path[1..separator], registration.Token);
     }
 }
