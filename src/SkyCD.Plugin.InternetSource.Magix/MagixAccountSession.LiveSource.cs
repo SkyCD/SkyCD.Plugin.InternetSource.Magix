@@ -74,7 +74,8 @@ public sealed partial class MagixAccountSession
 
     public async Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
     {
-        if (folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) is not MagixSourceConfiguration configuration ||
+        var configuration = folder.Properties.GetValue<MagixSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
+        if (configuration is null ||
             configuration.AccountId is not string accountId ||
             !Guid.TryParseExact(accountId, "N", out _))
         {
