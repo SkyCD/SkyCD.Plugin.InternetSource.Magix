@@ -34,7 +34,7 @@ public sealed class MagixPluginDiscoveryTests
         {
             Properties = new Dictionary<string, object?>
             {
-                [MagixSourceConfiguration.RecordIdProperty] = "magix:license:example",
+                [MagixRemoteSession.RecordIdProperty] = "magix:license:example",
                 ["URL"] = "https://downloads.magix.com/manual.pdf"
             }
         };
@@ -126,7 +126,7 @@ public sealed class MagixPluginDiscoveryTests
             await session.GetFormFieldsForCreateAsync("magix.account", null, null));
         var picker = Assert.IsAssignableFrom<Avalonia.Controls.ComboBox>(page.Content);
         Assert.Equal(3, picker.ItemCount);
-        Assert.Equal(second, (await page.AcceptAsync()).Settings["skycd.magix_account_id"]);
+        Assert.Equal(second, (await page.AcceptAsync()).Settings["accountId"]);
 
         var selected = picker.SelectedIndex;
         picker.SelectedIndex = selected == 0 ? 1 : 0;
@@ -134,7 +134,7 @@ public sealed class MagixPluginDiscoveryTests
 
         Assert.True(result.Success);
         Assert.Equal(2, result.Settings.Count);
-        Assert.Equal(first, result.Settings["skycd.magix_account_id"]);
+        Assert.Equal(first, result.Settings["accountId"]);
         Assert.Equal(bool.TrueString, result.Settings[LiveSourceConfiguration.IsEnabledProperty]);
         Assert.Equal(second, store.Read(CancellationToken.None)?.AccountId);
     }
@@ -152,7 +152,7 @@ public sealed class MagixPluginDiscoveryTests
         var old = new CatalogRecord("old", "Old product", CatalogRecordKind.File)
         {
             ParentId = "magix-folder",
-            Properties = new Dictionary<string, object?> { [MagixSourceConfiguration.RecordIdProperty] = "stale" },
+            Properties = new Dictionary<string, object?> { [MagixRemoteSession.RecordIdProperty] = "stale" },
         };
         catalog.Records.Add(old);
         catalog.Records.Add(old with { Id = "unrelated", ParentId = "other-folder" });

@@ -1,5 +1,4 @@
 using SkyCD.SDK.Properties;
-using SkyCD.Plugin.InternetSource.Magix.Configuration;
 using System.Security.Cryptography;
 using System.Text;
 using SkyCD.Plugin.InternetSource.Magix.Models;
@@ -11,6 +10,8 @@ namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] products)
     : IRemoteCatalogFileSession
 {
+    internal const string RecordIdProperty = "skycd.magix_record_id";
+
     private static readonly MagixCatalogFiles CatalogFiles = new(MagixCatalogFiles.Client);
     private readonly RemoteEntry[] entries = BuildEntries(rootPath, products);
 
@@ -66,7 +67,7 @@ internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] 
     private static RemoteEntry CreateEntry(string rootPath, string name, string recordId, Uri? url, string? serial,
         string? productName = null)
     {
-        var properties = new Dictionary<string, object?> { [MagixSourceConfiguration.RecordIdProperty] = recordId };
+        var properties = new Dictionary<string, object?> { [RecordIdProperty] = recordId };
         if (productName is not null)
         {
             properties[KnownPropertyKeys.Title] = productName;

@@ -111,7 +111,7 @@ public sealed class MagixCatalogFilesTests
         ParentId = "account",
         Properties = new Dictionary<string, object?>
         {
-            [MagixSourceConfiguration.RecordIdProperty] = "magix:license:example",
+            [MagixRemoteSession.RecordIdProperty] = "magix:license:example",
             [KnownPropertyKeys.MimeType] = mimeType,
             ["URL"] = address
         }

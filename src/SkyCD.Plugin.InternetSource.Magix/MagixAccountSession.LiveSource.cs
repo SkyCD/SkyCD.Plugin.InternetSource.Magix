@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SkyCD.Plugin.InternetSource.Magix.Configuration;
 using SkyCD.SDK.Properties;
 using System.Collections.Concurrent;
@@ -13,7 +14,7 @@ namespace SkyCD.Plugin.InternetSource.Magix;
 public sealed partial class MagixAccountSession
 {
     private const string FolderType = "magix.account";
-    private const string AccountIdSetting = "skycd.magix_account_id";
+    private static readonly string AccountIdSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.AccountId));
     private readonly ConcurrentDictionary<string, (ICatalogMediaToken Token, string AccountId)> registered = new(StringComparer.Ordinal);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
@@ -126,7 +127,7 @@ public sealed partial class MagixAccountSession
         await foreach (var record in repository.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
         {
             if (record.ParentId == folderId &&
-                record.Properties.GetValueOrDefault(MagixSourceConfiguration.RecordIdProperty) is string recordId)
+                record.Properties.GetValueOrDefault(MagixRemoteSession.RecordIdProperty) is string recordId)
             {
                 var transferPath = "/" + folderId + "/" + recordId;
                 if (!activeIds.Contains(transferPath))
