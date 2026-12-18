@@ -38,8 +38,9 @@ public sealed partial class MagixAccountSession
 
             var signIn = await SignInAsync(registration.AccountId, cancellationToken);
             if (signIn?.Success == true &&
-                snapshotStore.Read(cancellationToken, registration.AccountId) is { BrowserState: not null, ProductDetails: { } products })
+                snapshotStore.Read(cancellationToken, registration.AccountId) is { BrowserState: { } state, ProductDetails: { } products })
             {
+                await PersistSessionAsync(folderId, token, state, cancellationToken);
                 progress?.Report(70);
                 await PublishProductsAsync(folderId, registration.AccountId, products, token, cancellationToken);
             }
@@ -71,6 +72,7 @@ public sealed partial class MagixAccountSession
 
             var refreshed = await RefreshSnapshotAsync(snapshot, state, cancellationToken, selectAccount: false)
                 .ConfigureAwait(false);
+            await PersistSessionAsync(folderId, token, refreshed.BrowserState, cancellationToken).ConfigureAwait(false);
             if (refreshed is not { BrowserState: not null, ProductDetails: { } currentProducts })
             {
                 throw new RemoteAuthenticationException(Provider);

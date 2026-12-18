@@ -106,7 +106,7 @@ public sealed class MagixPluginDiscoveryTests
     }
 
     [Fact]
-    public async Task SetupCanReuseAnotherSavedAccountWithoutCopyingCredentialsToTheCatalog()
+    public async Task SetupCanReuseAnotherSavedAccountAndProvideItsProtectedSession()
     {
         var storage = new MagixSnapshotStoreTests.TestStorage();
         var protection = new MagixSnapshotStoreTests.TestProperties();
@@ -133,8 +133,11 @@ public sealed class MagixPluginDiscoveryTests
         var result = await page.AcceptAsync();
 
         Assert.True(result.Success);
-        Assert.Equal(2, result.Settings.Count);
+        Assert.Equal(4, result.Settings.Count);
         Assert.Equal(first, result.Settings["accountId"]);
+        Assert.Equal("first", result.Settings["accountFingerprint"]);
+        Assert.Equal("private browser state", result.Settings["session"]);
+        Assert.Contains("skycd.live_source_configuration.session", session.SecretPropertiesNames);
         Assert.Equal(bool.TrueString, result.Settings["isEnabled"]);
         Assert.Equal(second, store.Read(CancellationToken.None)?.AccountId);
     }
@@ -162,7 +165,7 @@ public sealed class MagixPluginDiscoveryTests
 
         await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId } },
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "account", Session = "protected browser state" } },
         }, token, CancellationToken.None);
 
         Assert.Collection(catalog.Upserts, update =>
@@ -180,6 +183,56 @@ public sealed class MagixPluginDiscoveryTests
         await session.UnregisterAsync(token, CancellationToken.None);
         await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
             files.CopyFileToAsync("/magix-folder/stale", destination, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CatalogSessionRestoresAnAccountAndPersistsRenewedCookies()
+    {
+        var storage = new MagixSnapshotStoreTests.TestStorage();
+        var protection = new MagixSnapshotStoreTests.TestProperties();
+        var catalog = new TestCatalog();
+        var accountId = Guid.NewGuid().ToString("N");
+        var sessions = new Queue<(string Previous, string Renewed)>([("catalog cookies", "renewed cookies"), ("renewed cookies", "hourly cookies")]);
+        var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
+            storage, protection, catalog)
+        {
+            ReadSessionAsync = (state, _) =>
+            {
+                var expected = sessions.Dequeue();
+                Assert.Equal(expected.Previous, state);
+                return Task.FromResult<(string[]?, string?, MagixProductDetails[]?)>(([], expected.Renewed, []));
+            }
+        };
+        var token = new TestMediaToken();
+        var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        {
+            Properties = new PropertiesCollection
+            {
+                [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration
+                {
+                    AccountId = accountId,
+                    AccountFingerprint = "fingerprint",
+                    Session = "catalog cookies"
+                }
+            }
+        };
+
+        await session.RegisterAsync(folder, token, default);
+
+        var snapshot = Assert.IsType<MagixSnapshot>(new MagixSnapshotStore(storage, protection).Read(default, accountId));
+        Assert.Equal("renewed cookies", snapshot.BrowserState);
+        var update = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogRecordKind.Folder);
+        Assert.Same(token, update.Token);
+        Assert.Equal(folder.Id, update.Record.Id);
+        var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(update.Record.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+        Assert.Equal("renewed cookies", fields["session"]);
+
+        catalog.Upserts.Clear();
+        await session.RefreshAsync(folder, token, progress: null, default);
+        var hourlyUpdate = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogRecordKind.Folder);
+        var hourlyFields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(hourlyUpdate.Record.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+        Assert.Equal("hourly cookies", hourlyFields["session"]);
+        Assert.Empty(sessions);
     }
 
     [Fact]
@@ -202,7 +255,7 @@ public sealed class MagixPluginDiscoveryTests
         var token = new TestMediaToken();
         var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = selected } }
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = selected, AccountFingerprint = "first", Session = "private browser state" } }
         };
         await session.RegisterAsync(folder, token, default);
         var context = new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } };
@@ -220,6 +273,9 @@ public sealed class MagixPluginDiscoveryTests
         var snapshot = Assert.IsType<MagixSnapshot>(store.Read(default, selected));
         Assert.Null(snapshot.BrowserState);
         Assert.Null(snapshot.ProductDetails);
+        var update = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogRecordKind.Folder);
+        var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(update.Record.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+        Assert.Null(fields["session"]);
         Assert.Equal("different browser state", store.Read(default, other)?.BrowserState);
         Assert.Equal(other, store.Read(default)?.AccountId);
         Assert.Empty(catalog.Deletions);
@@ -241,7 +297,7 @@ public sealed class MagixPluginDiscoveryTests
         var token = new TestMediaToken();
         var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId } }
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "existing" } }
         };
         await session.RegisterAsync(folder, token, default);
 
