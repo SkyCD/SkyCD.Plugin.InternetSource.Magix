@@ -135,7 +135,7 @@ public sealed class MagixPluginDiscoveryTests
         Assert.True(result.Success);
         Assert.Equal(2, result.Settings.Count);
         Assert.Equal(first, result.Settings["accountId"]);
-        Assert.Equal(bool.TrueString, result.Settings[LiveSourceConfiguration.IsEnabledProperty]);
+        Assert.Equal(bool.TrueString, result.Settings["isEnabled"]);
         Assert.Equal(second, store.Read(CancellationToken.None)?.AccountId);
     }
 

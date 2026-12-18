@@ -64,7 +64,7 @@ public sealed partial class MagixAccountSession
                     Settings = new Dictionary<string, string?>
                     {
                         [AccountIdSetting] = accountId,
-                        [LiveSourceConfiguration.IsEnabledProperty] = bool.TrueString,
+                        ["isEnabled"] = bool.TrueString,
                     },
                 }
                 : new PluginConfigurationResult { Success = false, Canceled = connection is null, Error = connection?.Error };
