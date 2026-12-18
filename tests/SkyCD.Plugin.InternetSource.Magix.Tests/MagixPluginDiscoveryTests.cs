@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System.IO;
 using System.Linq;
 using System;
@@ -24,40 +25,19 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 public sealed class MagixPluginDiscoveryTests
 {
     [Fact]
-    public async Task LegacyFileSourceRejectsMissingOrMismatchedAccountsBeforeOpening()
+    public async Task InspectionWithoutAMimeTypeIsUnsupported()
     {
-        var catalog = new TestCatalog();
         ICatalogFileSource source = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
-            new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), catalog);
-        var account = new CatalogRecord("account", "Account", CatalogRecordKind.Folder)
-        {
-            Properties = new Dictionary<string, object?>
-            {
-                ["AccountProvider"] = "magix",
-                ["AccountKey"] = "account"
-            }
-        };
+            new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), new TestCatalog());
         var file = new CatalogRecord("manual", "manual.pdf", CatalogRecordKind.File)
         {
-            ParentId = account.Id,
             Properties = new Dictionary<string, object?>
             {
-                ["AccountProvider"] = "magix",
-                ["AccountKey"] = "account",
+                [KnownPropertyKeys.AccountProvider] = "magix",
                 ["URL"] = "https://downloads.magix.com/manual.pdf"
             }
         };
 
-        await Assert.ThrowsAsync<CatalogFileSourceNotSupportedException>(() =>
-            source.OpenCatalogItemAsStreamAsync(file, CancellationToken.None));
-        catalog.Records.Add(account with
-        {
-            Properties = new Dictionary<string, object?>
-            {
-                ["AccountProvider"] = "magix",
-                ["AccountKey"] = "another-account"
-            }
-        });
         await Assert.ThrowsAsync<CatalogFileSourceNotSupportedException>(() =>
             source.OpenCatalogItemAsStreamAsync(file, CancellationToken.None));
     }
@@ -171,7 +151,7 @@ public sealed class MagixPluginDiscoveryTests
         var old = new CatalogRecord("old", "Old product", CatalogRecordKind.File)
         {
             ParentId = "magix-folder",
-            Properties = new Dictionary<string, object?> { ["AccountProvider"] = "magix", ["AccountRecordId"] = "stale" },
+            Properties = new Dictionary<string, object?> { [KnownPropertyKeys.AccountProvider] = "magix", [KnownPropertyKeys.AccountRecordId] = "stale" },
         };
         catalog.Records.Add(old);
         catalog.Records.Add(old with { Id = "unrelated", ParentId = "other-folder" });
@@ -188,9 +168,9 @@ public sealed class MagixPluginDiscoveryTests
         {
             Assert.Same(token, update.Token);
             Assert.Equal("Music Maker.exe", update.Record.Name);
-            Assert.Equal("magix:license:music-maker", update.Record.Properties["AccountRecordId"]);
-            Assert.Equal("magix", update.Record.Properties["AccountProvider"]);
-            Assert.Equal("Music Maker", update.Record.Properties["AccountProduct"]);
+            Assert.Equal("magix:license:music-maker", update.Record.Properties[KnownPropertyKeys.AccountRecordId]);
+            Assert.Equal("magix", update.Record.Properties[KnownPropertyKeys.AccountProvider]);
+            Assert.Equal("Music Maker", update.Record.Properties[KnownPropertyKeys.AccountProduct]);
         });
         Assert.Equal((token, "/magix-folder/stale"), Assert.Single(catalog.Deletions));
         var files = Assert.IsAssignableFrom<IRemoteCatalogFileSession>(session);

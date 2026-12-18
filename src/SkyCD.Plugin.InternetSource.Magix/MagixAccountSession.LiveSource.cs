@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System.Collections.Concurrent;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
@@ -111,7 +112,7 @@ public sealed partial class MagixAccountSession
         var activeIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var record in records)
         {
-            if (record.Properties?.GetValueOrDefault("AccountRecordId") is not string recordId)
+            if (record.Properties?.GetValueOrDefault(KnownPropertyKeys.AccountRecordId) is not string recordId)
             {
                 continue;
             }
@@ -126,8 +127,8 @@ public sealed partial class MagixAccountSession
         await foreach (var record in repository.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
         {
             if (record.ParentId == folderId &&
-                record.Properties.GetValueOrDefault("AccountProvider") is "magix" &&
-                record.Properties.GetValueOrDefault("AccountRecordId") is string recordId)
+                record.Properties.GetValueOrDefault(KnownPropertyKeys.AccountProvider) is "magix" &&
+                record.Properties.GetValueOrDefault(KnownPropertyKeys.AccountRecordId) is string recordId)
             {
                 var transferPath = "/" + folderId + "/" + recordId;
                 if (!activeIds.Contains(transferPath))

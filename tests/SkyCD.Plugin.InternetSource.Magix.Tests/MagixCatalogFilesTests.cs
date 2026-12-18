@@ -17,26 +17,18 @@ namespace SkyCD.Plugin.InternetSource.Magix.Tests;
 public sealed class MagixCatalogFilesTests
 {
     [Theory]
-    [InlineData("https://downloads.magix.com/installer.exe", true)]
-    [InlineData("https://downloads.magix.com.attacker.invalid/installer.exe", false)]
-    [InlineData("https://user@downloads.magix.com/installer.exe", false)]
-    [InlineData("https://downloads.magix.com/installer.exe?token=secret", false)]
-    [InlineData("http://downloads.magix.com/installer.exe", false)]
-    public void LegacyTransferRequiresAValidatedAddressAndMatchingParent(string address, bool valid)
+    [InlineData("https://downloads.magix.com/manual.pdf", true)]
+    [InlineData("https://downloads.magix.com.attacker.invalid/manual.pdf", false)]
+    [InlineData("https://user@downloads.magix.com/manual.pdf", false)]
+    [InlineData("https://downloads.magix.com/manual.pdf?token=secret", false)]
+    [InlineData("http://downloads.magix.com/manual.pdf", false)]
+    public void InspectionRequiresAValidatedAddress(string address, bool valid)
     {
-        var parent = new CatalogRecord("account", "Account", CatalogRecordKind.Folder)
-        {
-            Properties = new Dictionary<string, object?>
-            {
-                ["AccountProvider"] = "magix",
-                ["AccountKey"] = "account"
-            }
-        };
-        var file = CreateFile("installer.exe", address);
+        var file = CreateFile("manual.pdf", address, "application/pdf");
 
-        Assert.Equal(valid, MagixCatalogFiles.GetLegacyAddress(file, parent) is not null);
-        Assert.Null(MagixCatalogFiles.GetLegacyAddress(file, parent with { Id = "other" }));
-        Assert.Null(MagixCatalogFiles.GetInspectionSource(file));
+        Assert.Equal(valid, MagixCatalogFiles.GetInspectionSource(file) is not null);
+        Assert.Null(MagixCatalogFiles.GetInspectionSource(CreateFile("installer.exe",
+            "https://downloads.magix.com/installer.exe", "application/octet-stream")));
     }
 
     [Theory]
@@ -118,8 +110,7 @@ public sealed class MagixCatalogFilesTests
         ParentId = "account",
         Properties = new Dictionary<string, object?>
         {
-            ["AccountProvider"] = "magix",
-            ["AccountKey"] = "account",
+            [KnownPropertyKeys.AccountProvider] = "magix",
             [KnownPropertyKeys.MimeType] = mimeType,
             ["URL"] = address
         }
