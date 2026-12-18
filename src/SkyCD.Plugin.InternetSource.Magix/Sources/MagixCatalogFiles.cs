@@ -1,6 +1,7 @@
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Properties;
+using SkyCD.Plugin.InternetSource.Magix.Configuration;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
@@ -26,7 +27,8 @@ internal sealed class MagixCatalogFiles(HttpClient client)
 
     private static Uri? GetAddress(CatalogRecord file) =>
         file.Kind == CatalogRecordKind.File &&
-        Equals(file.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceOwner), MagixAccountSession.SourcePluginId) &&
+        file.Properties.GetValueOrDefault(MagixSourceConfiguration.RecordIdProperty) is string recordId &&
+        recordId.StartsWith("magix:license:", StringComparison.Ordinal) &&
         Uri.TryCreate(file.Properties.GetValueOrDefault("URL") as string, UriKind.Absolute, out var address) &&
         address.Scheme == Uri.UriSchemeHttps && address.IsDefaultPort &&
         address.Host.EndsWith(".magix.com", StringComparison.OrdinalIgnoreCase) &&

@@ -12,9 +12,7 @@ namespace SkyCD.Plugin.InternetSource.Magix;
 
 public sealed partial class MagixAccountSession
 {
-    internal const string SourcePluginId = "SkyCD.Plugin.InternetSource.Magix";
     private const string FolderType = "magix.account";
-    private const string AutomaticSyncSetting = "skycd.remote_sync_enabled";
     private const string AccountIdSetting = "skycd.magix_account_id";
     private readonly ConcurrentDictionary<string, (ICatalogMediaToken Token, string AccountId)> registered = new(StringComparer.Ordinal);
 
@@ -65,7 +63,7 @@ public sealed partial class MagixAccountSession
                     Settings = new Dictionary<string, string?>
                     {
                         [AccountIdSetting] = accountId,
-                        [AutomaticSyncSetting] = bool.TrueString,
+                        [LiveSourceConfiguration.IsEnabledProperty] = bool.TrueString,
                     },
                 }
                 : new PluginConfigurationResult { Success = false, Canceled = connection is null, Error = connection?.Error };
@@ -76,8 +74,8 @@ public sealed partial class MagixAccountSession
 
     public async Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
     {
-        var configuration = (MagixSourceConfiguration)LiveSourceConfiguration.Parse(folder.Properties, ConfigurationModelType);
-        if (configuration.AccountId is not string accountId ||
+        if (folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) is not MagixSourceConfiguration configuration ||
+            configuration.AccountId is not string accountId ||
             !Guid.TryParseExact(accountId, "N", out _))
         {
             return;
@@ -127,9 +125,9 @@ public sealed partial class MagixAccountSession
         await foreach (var record in repository.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
         {
             if (record.ParentId == folderId &&
-                record.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceOwner) is SourcePluginId &&
-                record.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceRecordId) is string transferPath)
+                record.Properties.GetValueOrDefault(MagixSourceConfiguration.RecordIdProperty) is string recordId)
             {
+                var transferPath = "/" + folderId + "/" + recordId;
                 if (!activeIds.Contains(transferPath))
                 {
                     await repository.DeleteAsync(token, transferPath, cancellationToken).ConfigureAwait(false);

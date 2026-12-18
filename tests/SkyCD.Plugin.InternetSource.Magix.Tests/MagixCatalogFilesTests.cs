@@ -1,3 +1,4 @@
+using SkyCD.Plugin.InternetSource.Magix.Configuration;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using System;
 using System.Collections.Generic;
@@ -110,7 +111,7 @@ public sealed class MagixCatalogFilesTests
         ParentId = "account",
         Properties = new Dictionary<string, object?>
         {
-            [KnownPropertyKeys.LiveSourceOwner] = MagixAccountSession.SourcePluginId,
+            [MagixSourceConfiguration.RecordIdProperty] = "magix:license:example",
             [KnownPropertyKeys.MimeType] = mimeType,
             ["URL"] = address
         }

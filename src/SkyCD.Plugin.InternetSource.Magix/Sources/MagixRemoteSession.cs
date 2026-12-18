@@ -1,4 +1,5 @@
 using SkyCD.SDK.Properties;
+using SkyCD.Plugin.InternetSource.Magix.Configuration;
 using System.Security.Cryptography;
 using System.Text;
 using SkyCD.Plugin.InternetSource.Magix.Models;
@@ -65,7 +66,7 @@ internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] 
     private static RemoteEntry CreateEntry(string rootPath, string name, string recordId, Uri? url, string? serial,
         string? productName = null)
     {
-        var properties = new Dictionary<string, object?>();
+        var properties = new Dictionary<string, object?> { [MagixSourceConfiguration.RecordIdProperty] = recordId };
         if (productName is not null)
         {
             properties[KnownPropertyKeys.Title] = productName;
