@@ -120,7 +120,7 @@ public sealed partial class MagixAccountSession
             var transferPath = "/" + folderId + "/" + Path.GetFileName(record.FullName);
             activeIds.Add(transferPath);
             await repository.UpsertAsync(token,
-                new CatalogRecord(transferPath, record.Name, CatalogRecordKind.File) { Properties = record.Properties },
+                new CatalogRecord(transferPath, record.Name, CatalogRecordKind.File) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties) },
                 cancellationToken).ConfigureAwait(false);
         }
 

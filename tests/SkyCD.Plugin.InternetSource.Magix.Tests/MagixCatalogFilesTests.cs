@@ -109,7 +109,7 @@ public sealed class MagixCatalogFilesTests
     private static CatalogRecord CreateFile(string name, string address, string? mimeType = null) => new("file", name, CatalogRecordKind.File)
     {
         ParentId = "account",
-        Properties = new Dictionary<string, object?>
+        Properties = new SkyCD.SDK.Properties.PropertiesCollection
         {
             [MagixRemoteSession.RecordIdProperty] = "magix:license:example",
             [KnownPropertyKeys.MimeType] = mimeType,

@@ -32,7 +32,7 @@ public sealed class MagixPluginDiscoveryTests
             new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), new TestCatalog());
         var file = new CatalogRecord("manual", "manual.pdf", CatalogRecordKind.File)
         {
-            Properties = new Dictionary<string, object?>
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection
             {
                 [MagixRemoteSession.RecordIdProperty] = "magix:license:example",
                 ["URL"] = "https://downloads.magix.com/manual.pdf"
@@ -152,7 +152,7 @@ public sealed class MagixPluginDiscoveryTests
         var old = new CatalogRecord("old", "Old product", CatalogRecordKind.File)
         {
             ParentId = "magix-folder",
-            Properties = new Dictionary<string, object?> { [MagixRemoteSession.RecordIdProperty] = "stale" },
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [MagixRemoteSession.RecordIdProperty] = "stale" },
         };
         catalog.Records.Add(old);
         catalog.Records.Add(old with { Id = "unrelated", ParentId = "other-folder" });
@@ -162,7 +162,7 @@ public sealed class MagixPluginDiscoveryTests
 
         await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
-            Properties = new Dictionary<string, object?> { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId } },
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId } },
         }, token, CancellationToken.None);
 
         Assert.Collection(catalog.Upserts, update =>
@@ -202,7 +202,7 @@ public sealed class MagixPluginDiscoveryTests
         var token = new TestMediaToken();
         var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
-            Properties = new Dictionary<string, object?> { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = selected } }
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = selected } }
         };
         await session.RegisterAsync(folder, token, default);
         var context = new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } };
@@ -241,7 +241,7 @@ public sealed class MagixPluginDiscoveryTests
         var token = new TestMediaToken();
         var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
         {
-            Properties = new Dictionary<string, object?> { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId } }
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId } }
         };
         await session.RegisterAsync(folder, token, default);
 
