@@ -1,4 +1,6 @@
 using SkyCD.Plugin.InternetSource.Magix.Configuration;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Properties;
 using System.IO;
 using System.Linq;
@@ -30,7 +32,7 @@ public sealed class MagixPluginDiscoveryTests
     {
         ICatalogFileSource source = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
             new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), new TestCatalog());
-        var file = new CatalogRecord("manual", "manual.pdf", CatalogRecordKind.File)
+        var file = new CatalogItem("manual", "manual.pdf", CatalogItemKind.File)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection
             {
@@ -152,7 +154,7 @@ public sealed class MagixPluginDiscoveryTests
         store.Save(new MagixSnapshot(accountId, "account", "protected browser state", DateTimeOffset.UtcNow,
             ["Music Maker"], [new MagixProductDetails("Music Maker", null, [])]), CancellationToken.None);
         var catalog = new TestCatalog();
-        var old = new CatalogRecord("old", "Old product", CatalogRecordKind.File)
+        var old = new CatalogItem("old", "Old product", CatalogItemKind.File)
         {
             ParentId = "magix-folder",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [MagixRemoteSession.RecordIdProperty] = "stale" },
@@ -163,7 +165,7 @@ public sealed class MagixPluginDiscoveryTests
             storage, protection, catalog);
         var token = new TestMediaToken();
 
-        await session.RegisterAsync(new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        await session.RegisterAsync(new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "account", Session = "protected browser state" } },
         }, token, CancellationToken.None);
@@ -204,7 +206,7 @@ public sealed class MagixPluginDiscoveryTests
             }
         };
         var token = new TestMediaToken();
-        var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new PropertiesCollection
             {
@@ -221,7 +223,7 @@ public sealed class MagixPluginDiscoveryTests
 
         var snapshot = Assert.IsType<MagixSnapshot>(new MagixSnapshotStore(storage, protection).Read(default, accountId));
         Assert.Equal("renewed cookies", snapshot.BrowserState);
-        var update = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogRecordKind.Folder);
+        var update = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogItemKind.Folder);
         Assert.Same(token, update.Token);
         Assert.Equal(folder.Id, update.Record.Id);
         var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(update.Record.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
@@ -229,7 +231,7 @@ public sealed class MagixPluginDiscoveryTests
 
         catalog.Upserts.Clear();
         await session.RefreshAsync(folder, token, progress: null, default);
-        var hourlyUpdate = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogRecordKind.Folder);
+        var hourlyUpdate = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogItemKind.Folder);
         var hourlyFields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(hourlyUpdate.Record.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
         Assert.Equal("hourly cookies", hourlyFields["session"]);
         Assert.Empty(sessions);
@@ -253,7 +255,7 @@ public sealed class MagixPluginDiscoveryTests
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
         var token = new TestMediaToken();
-        var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = selected, AccountFingerprint = "first", Session = "private browser state" } }
         };
@@ -273,7 +275,7 @@ public sealed class MagixPluginDiscoveryTests
         var snapshot = Assert.IsType<MagixSnapshot>(store.Read(default, selected));
         Assert.Null(snapshot.BrowserState);
         Assert.Null(snapshot.ProductDetails);
-        var update = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogRecordKind.Folder);
+        var update = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogItemKind.Folder);
         var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(update.Record.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
         Assert.Null(fields["session"]);
         Assert.Equal("different browser state", store.Read(default, other)?.BrowserState);
@@ -295,7 +297,7 @@ public sealed class MagixPluginDiscoveryTests
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
         var token = new TestMediaToken();
-        var folder = new CatalogRecord("magix-folder", "MAGIX", CatalogRecordKind.Folder)
+        var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "existing" } }
         };
@@ -341,24 +343,34 @@ public sealed class MagixPluginDiscoveryTests
 
     private sealed class TestMediaToken : ICatalogMediaToken;
 
-    private sealed class TestCatalog : ICatalogService, ICatalogRepository
+    private sealed class TestCatalog : ICatalogCollection, ICatalog, ICatalogItemsCollection
     {
         public string Id => "test";
-        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
-        public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
+        public ICatalog Active => this;
+        public ICatalog CreateTemporary() => throw new NotSupportedException();
+        public ICatalogItemsCollection Items => this;
+        public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
+        public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        ICatalog? ICatalogQueryableCollection<ICatalog>.FindById(string id) => id == Id ? this : null;
+        Type IQueryable.ElementType => typeof(CatalogItem);
+        System.Linq.Expressions.Expression IQueryable.Expression => QueryDocuments().Expression;
+        IQueryProvider IQueryable.Provider => QueryDocuments().Provider;
+        IEnumerator<ICatalog> IEnumerable<ICatalog>.GetEnumerator() => ((IEnumerable<ICatalog>)new ICatalog[] { this }).GetEnumerator();
+        IEnumerator<CatalogItem> IEnumerable<CatalogItem>.GetEnumerator() => QueryDocuments().GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => QueryDocuments().GetEnumerator();
         public void Dispose() { }
 
-        public List<CatalogRecord> Records { get; } = [];
-        public List<(ICatalogMediaToken Token, CatalogRecord Record)> Upserts { get; } = [];
+        public List<CatalogItem> Records { get; } = [];
+        public List<(ICatalogMediaToken Token, CatalogItem Record)> Upserts { get; } = [];
         public List<(ICatalogMediaToken Token, string RecordId)> Deletions { get; } = [];
         public string? OpenedCatalogPath => null;
 
-        public IQueryable<CatalogRecord> QueryDocuments() => Records.AsQueryable();
+        public IQueryable<CatalogItem> QueryDocuments() => Records.AsQueryable();
 
-        public Task<CatalogRecord?> GetDocumentAsync(string id, CancellationToken cancellationToken = default) =>
+        public Task<CatalogItem?> GetDocumentAsync(string id, CancellationToken cancellationToken = default) =>
             Task.FromResult(Records.FirstOrDefault(record => record.Id == id));
 
-        public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
+        public async IAsyncEnumerable<CatalogItem> GetAll(
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             await Task.CompletedTask;
@@ -369,10 +381,10 @@ public sealed class MagixPluginDiscoveryTests
             }
         }
 
-        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+        public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
             CancellationToken cancellationToken = default)
         {
             Upserts.Add((token, record));

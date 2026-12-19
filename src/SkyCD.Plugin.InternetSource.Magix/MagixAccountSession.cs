@@ -1,4 +1,5 @@
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
+using SkyCD.SDK.Collections;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Services;
@@ -26,13 +27,13 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
     private readonly IPluginIconResolver iconResolver;
     private readonly INetworkAvailability networkAvailability;
     private readonly MagixSnapshotStore snapshotStore;
-    private readonly ICatalogService catalog;
+    private readonly ICatalogCollection catalog;
     private readonly ITranslationService? translations;
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(MagixAccountSession).Assembly, "SkyCD.Plugin.InternetSource.Magix.Translations.");
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
-        IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogService catalog,
+        IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogCollection catalog,
         ITranslationService? translations = null)
     {
         this.iconResolver = iconResolver;

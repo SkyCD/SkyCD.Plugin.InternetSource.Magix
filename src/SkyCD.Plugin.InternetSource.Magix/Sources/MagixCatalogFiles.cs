@@ -1,4 +1,5 @@
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Properties;
 
@@ -12,7 +13,7 @@ internal sealed class MagixCatalogFiles(HttpClient client)
         UseCookies = false
     });
 
-    internal static (Uri Address, string MimeType)? GetInspectionSource(CatalogRecord file)
+    internal static (Uri Address, string MimeType)? GetInspectionSource(CatalogItem file)
     {
         var address = GetAddress(file);
         var extension = Path.GetExtension(file.Name);
@@ -24,8 +25,8 @@ internal sealed class MagixCatalogFiles(HttpClient client)
             : null;
     }
 
-    private static Uri? GetAddress(CatalogRecord file) =>
-        file.Kind == CatalogRecordKind.File &&
+    private static Uri? GetAddress(CatalogItem file) =>
+        file.Kind == CatalogItemKind.File &&
         file.Properties.GetValueOrDefault(MagixRemoteSession.RecordIdProperty) is string recordId &&
         recordId.StartsWith("magix:license:", StringComparison.Ordinal) &&
         Uri.TryCreate(file.Properties.GetValueOrDefault("URL") as string, UriKind.Absolute, out var address) &&
