@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SkyCD.SDK.Models;
 using SkyCD.Plugin.InternetSource.Magix.Configuration;
 using SkyCD.SDK.Properties;
 using System.Collections.Concurrent;
@@ -78,7 +79,7 @@ public sealed partial class MagixAccountSession
 
     private sealed record AccountChoice(string? Id, string Label);
 
-    public async Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+    public async Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken)
     {
         var configuration = folder.Properties.GetValue<MagixSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
         if (configuration is null ||
@@ -125,8 +126,8 @@ public sealed partial class MagixAccountSession
     private async Task PersistSessionAsync(string folderId, ICatalogMediaToken token, string? state,
         CancellationToken cancellationToken)
     {
-        using var repository = catalog.GetCatalogRepository();
-        await repository.UpsertAsync(token, new CatalogRecord(folderId, string.Empty, CatalogRecordKind.Folder)
+        using var repository = catalog.Active;
+        await repository.Items.UpsertAsync(token, new CatalogItem(folderId, string.Empty, CatalogItemKind.Folder)
         {
             Properties = new PropertiesCollection
             {
@@ -140,18 +141,18 @@ public sealed partial class MagixAccountSession
     {
         using var session = new MagixRemoteSession("/" + accountId, products);
         var records = session.ListDirectory("/" + accountId);
-        using var repository = catalog.GetCatalogRepository();
+        using var repository = catalog.Active;
         var activeIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var record in records)
         {
             var transferPath = "/" + folderId + "/" + Path.GetFileName(record.FullName);
             activeIds.Add(transferPath);
-            await repository.UpsertAsync(token,
-                new CatalogRecord(transferPath, record.Name, CatalogRecordKind.File) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties ?? new Dictionary<string, object?>()) },
+            await repository.Items.UpsertAsync(token,
+                new CatalogItem(transferPath, record.Name, CatalogItemKind.File) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties ?? new Dictionary<string, object?>()) },
                 cancellationToken).ConfigureAwait(false);
         }
 
-        await foreach (var record in repository.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
+        await foreach (var record in repository.Items.GetAll(cancellationToken).ConfigureAwait(false))
         {
             if (record.ParentId == folderId &&
                 record.Properties.GetValueOrDefault(MagixRemoteSession.RecordIdProperty) is string recordId)
@@ -159,7 +160,7 @@ public sealed partial class MagixAccountSession
                 var transferPath = "/" + folderId + "/" + recordId;
                 if (!activeIds.Contains(transferPath))
                 {
-                    await repository.DeleteAsync(token, transferPath, cancellationToken).ConfigureAwait(false);
+                    await repository.Items.DeleteAsync(token, transferPath, cancellationToken).ConfigureAwait(false);
                 }
             }
         }

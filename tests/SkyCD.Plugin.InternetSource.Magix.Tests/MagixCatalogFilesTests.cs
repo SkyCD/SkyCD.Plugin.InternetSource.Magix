@@ -1,4 +1,5 @@
 using SkyCD.Plugin.InternetSource.Magix.Configuration;
+using SkyCD.SDK.Models;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using System;
 using System.Collections.Generic;
@@ -106,7 +107,7 @@ public sealed class MagixCatalogFilesTests
         Assert.Equal(new byte[] { 1, 2, 3 }, destination.ToArray());
     }
 
-    private static CatalogRecord CreateFile(string name, string address, string? mimeType = null) => new("file", name, CatalogRecordKind.File)
+    private static CatalogItem CreateFile(string name, string address, string? mimeType = null) => new("file", name, CatalogItemKind.File)
     {
         ParentId = "account",
         Properties = new SkyCD.SDK.Properties.PropertiesCollection

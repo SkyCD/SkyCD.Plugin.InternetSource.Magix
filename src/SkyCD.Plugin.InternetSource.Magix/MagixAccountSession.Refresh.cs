@@ -1,4 +1,5 @@
 using SkyCD.Plugin.InternetSource.Magix.Models;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
@@ -7,7 +8,7 @@ namespace SkyCD.Plugin.InternetSource.Magix;
 
 public sealed partial class MagixAccountSession
 {
-    public async Task RefreshAsync(CatalogRecord folder, ICatalogMediaToken token, IProgress<int>? progress,
+    public async Task RefreshAsync(CatalogItem folder, ICatalogMediaToken token, IProgress<int>? progress,
         CancellationToken cancellationToken)
     {
         var folderId = folder.Id;

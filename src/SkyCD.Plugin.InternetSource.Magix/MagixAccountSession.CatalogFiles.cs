@@ -1,4 +1,5 @@
 using SkyCD.Plugin.InternetSource.Magix.Sources;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.Exceptions;
@@ -9,7 +10,7 @@ public sealed partial class MagixAccountSession
 {
     private static readonly MagixCatalogFiles CatalogFiles = new(MagixCatalogFiles.Client);
 
-    async Task<Stream> ICatalogFileSource.OpenCatalogItemAsStreamAsync(CatalogRecord file,
+    async Task<Stream> ICatalogFileSource.OpenCatalogItemAsStreamAsync(CatalogItem file,
         CancellationToken cancellationToken)
     {
         return MagixCatalogFiles.GetInspectionSource(file) is { } source
