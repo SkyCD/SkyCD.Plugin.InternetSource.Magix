@@ -3,7 +3,7 @@ using System.Text.Json;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Collections;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
@@ -18,29 +18,29 @@ internal sealed class MagixSnapshotStore(IPluginDatabaseService storage, IEncryp
     public MagixSnapshot? Read(CancellationToken cancellationToken, string? accountId = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var collection = storage.OpenCollection(CollectionName);
-        if (accountId is not null && collection.Get(accountId) is { } account)
+        var collection = storage.GetCollection<MagixAccountRecord, string>(CollectionName);
+        if (accountId is not null && collection.FindById(accountId) is { } account)
         {
-            return Decode(account.Fields.GetValueOrDefault(SnapshotKey));
+            return Decode(account.ProtectedSnapshot);
         }
 
-        var current = collection.Get(RecordId);
-        if (current?.Fields.GetValueOrDefault(SelectedAccountKey) is string selected)
+        var current = collection.FindById(RecordId);
+        if (current?.SelectedAccountId is string selected)
         {
-            return accountId is null && collection.Get(selected) is { } record
-                ? Decode(record.Fields.GetValueOrDefault(SnapshotKey))
+            return accountId is null && collection.FindById(selected) is { } record
+                ? Decode(record.ProtectedSnapshot)
                 : null;
         }
 
-        var legacy = Decode(current?.Fields.GetValueOrDefault(SnapshotKey));
+        var legacy = Decode(current?.ProtectedSnapshot);
         return accountId is null || legacy?.AccountId == accountId ? legacy : null;
     }
 
     public IReadOnlyList<MagixSnapshot> ReadAccounts(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return storage.OpenCollection(CollectionName).GetAll()
-            .Select(record => Decode(record.Fields.GetValueOrDefault(SnapshotKey)))
+        return storage.GetCollection<MagixAccountRecord, string>(CollectionName).AsEnumerable()
+            .Select(record => Decode(record.ProtectedSnapshot))
             .OfType<MagixSnapshot>()
             .GroupBy(snapshot => snapshot.AccountId, StringComparer.Ordinal)
             .Select(group => group.MaxBy(snapshot => snapshot.SyncedAt)!)
@@ -69,18 +69,18 @@ internal sealed class MagixSnapshotStore(IPluginDatabaseService storage, IEncryp
     {
         cancellationToken.ThrowIfCancellationRequested();
         var value = protection.Prepare(SnapshotKey, JsonSerializer.Serialize(snapshot));
-        if (!protection.IsPropertyEncrypted(value))
+        if (value is not string || !protection.IsPropertyEncrypted(value))
         {
             throw new MagixProtectedPropertyException(SnapshotKey);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var collection = storage.OpenCollection(CollectionName);
-        collection.Upsert(snapshot.AccountId, new Dictionary<string, object?> { [SnapshotKey] = value });
+        var collection = storage.GetCollection<MagixAccountRecord, string>(CollectionName);
+        collection[snapshot.AccountId] = new MagixAccountRecord { Id = snapshot.AccountId, ProtectedSnapshot = value as string };
         if (selectAccount ||
-            Decode(collection.Get(RecordId)?.Fields.GetValueOrDefault(SnapshotKey))?.AccountId == snapshot.AccountId)
+            Decode(collection.FindById(RecordId)?.ProtectedSnapshot)?.AccountId == snapshot.AccountId)
         {
-            collection.Upsert(RecordId, new Dictionary<string, object?> { [SelectedAccountKey] = snapshot.AccountId });
+            collection[RecordId] = new MagixAccountRecord { Id = RecordId, SelectedAccountId = snapshot.AccountId };
         }
     }
 }

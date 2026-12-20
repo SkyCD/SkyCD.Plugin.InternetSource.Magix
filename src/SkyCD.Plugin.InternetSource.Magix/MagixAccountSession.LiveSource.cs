@@ -26,55 +26,58 @@ public sealed partial class MagixAccountSession
 
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = [FolderType];
 
-    public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
-        string? catalogParentId, CancellationToken cancellationToken = default)
+    public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
+        string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ArgumentException.ThrowIfNullOrWhiteSpace(folderType);
-        if (folderType != FolderType)
-        {
-            return Task.FromResult<PluginConfigurationPage?>(null);
-        }
-
+        if (folderType != FolderType) throw new ArgumentOutOfRangeException(nameof(folderType), folderType, "Unsupported source type.");
         var existingAccounts = snapshotStore.ReadAccounts(cancellationToken)
-            .Where(snapshot => snapshot.BrowserState is not null)
-            .ToArray();
+            .Where(snapshot => snapshot.BrowserState is not null).ToArray();
         var current = snapshotStore.Read(cancellationToken);
-        var choices = existingAccounts
-            .Select((snapshot, index) => new AccountChoice(snapshot.AccountId,
+        var choices = existingAccounts.Select((snapshot, index) => new AccountChoice(snapshot.AccountId,
                 snapshot.AccountEmail ?? $"MAGIX account {index + 1}"))
-            .Append(new AccountChoice(null, "Sign in to a MAGIX account"))
-            .ToArray();
-        var selected = Array.FindIndex(choices, choice => current is not null && choice.Id == current.AccountId);
-        var picker = new MagixAccountPicker
+            .Append(new AccountChoice(null, "Sign in to a MAGIX account")).ToArray();
+        var initial = initialConfiguration as MagixSourceConfiguration;
+        var selected = Array.FindIndex(choices, choice => choice.Id == (initial?.AccountId ?? current?.AccountId));
+        var picker = new MagixAccountPicker { ItemsSource = choices, SelectedIndex = selected >= 0 ? selected : 0 };
+        return Task.FromResult<ILiveSourceConfigurationArea>(new ConfigurationArea(this, picker, initial));
+    }
+
+    private sealed class ConfigurationArea(MagixAccountSession owner, MagixAccountPicker picker,
+        MagixSourceConfiguration? initial) : ILiveSourceConfigurationArea
+    {
+        private readonly object? originalSelection = picker.SelectedItem;
+        private MagixSourceConfiguration configuration = initial ?? new();
+        public object Content => picker;
+        public bool IsChanged => !Equals(originalSelection, picker.SelectedItem);
+        public ILiveSourceConfigurationModel Configuration => configuration;
+        public void Dispose() { }
+        public async Task<bool> ValidateAsync(CancellationToken cancellationToken = default)
         {
-            ItemsSource = choices,
-            SelectedIndex = selected >= 0 ? selected : 0
-        };
-        return Task.FromResult<PluginConfigurationPage?>(new(() => picker, async token =>
-        {
-            token.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
+            Avalonia.Controls.DataValidationErrors.SetErrors(picker, null);
             var choice = picker.SelectedItem as AccountChoice;
             var connection = choice?.Id is { } id
-                ? snapshotStore.Read(token, id) is { BrowserState: not null }
+                ? owner.snapshotStore.Read(cancellationToken, id) is { BrowserState: not null }
                     ? new MagixSignInResult(true, id)
-                    : SignInFailure(Text("message.magix.account_required", "Select a signed-in MAGIX account."))
-                : await SignInAsync(null, token);
-            return connection is { Success: true, AccountId: { } accountId } &&
-                snapshotStore.Read(token, accountId) is { BrowserState: not null } snapshot
-                ? new PluginConfigurationResult
+                    : SignInFailure(owner.Text("message.magix.account_required", "Select a signed-in MAGIX account."))
+                : await owner.SignInAsync(null, cancellationToken);
+            if (connection is { Success: true, AccountId: { } accountId } &&
+                owner.snapshotStore.Read(cancellationToken, accountId) is { BrowserState: not null } snapshot)
+            {
+                configuration = new MagixSourceConfiguration
                 {
-                    Success = true,
-                    Settings = new Dictionary<string, string?>
-                    {
-                        [AccountIdSetting] = accountId,
-                        [AccountFingerprintSetting] = snapshot.AccountFingerprint,
-                        [SessionSetting] = snapshot.BrowserState,
-                        ["isEnabled"] = bool.TrueString,
-                    },
-                }
-                : new PluginConfigurationResult { Success = false, Canceled = connection is null, Error = connection?.Error };
-        }));
+                    AccountId = accountId,
+                    AccountFingerprint = snapshot.AccountFingerprint,
+                    Session = snapshot.BrowserState,
+                    IsEnabled = initial?.IsEnabled ?? true
+                };
+                return true;
+            }
+            if (connection?.Error is { } error) Avalonia.Controls.DataValidationErrors.SetErrors(picker, new[] { error });
+            return false;
+        }
     }
 
     private sealed record AccountChoice(string? Id, string Label);

@@ -124,23 +124,22 @@ public sealed class MagixPluginDiscoveryTests
             CancellationToken.None, selectAccount: false);
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
             storage, protection, new TestCatalog());
-        using var page = Assert.IsType<SkyCD.SDK.Capabilities.Configuration.PluginConfigurationPage>(
-            await session.GetFormFieldsForCreateAsync("magix.account", null, null));
+        using var page = Assert.IsAssignableFrom<SkyCD.SDK.Capabilities.Sources.ILiveSourceConfigurationArea>(
+            await session.CreateConfigurationAreaAsync("magix.account", null, null, null));
         var picker = Assert.IsAssignableFrom<Avalonia.Controls.ComboBox>(page.Content);
         Assert.Equal(3, picker.ItemCount);
-        Assert.Equal(second, (await page.AcceptAsync()).Settings["accountId"]);
+        Assert.True(await page.ValidateAsync());
+        Assert.Equal(second, Assert.IsType<MagixSourceConfiguration>(page.Configuration).AccountId);
 
         var selected = picker.SelectedIndex;
         picker.SelectedIndex = selected == 0 ? 1 : 0;
-        var result = await page.AcceptAsync();
-
-        Assert.True(result.Success);
-        Assert.Equal(4, result.Settings.Count);
-        Assert.Equal(first, result.Settings["accountId"]);
-        Assert.Equal("first", result.Settings["accountFingerprint"]);
-        Assert.Equal("private browser state", result.Settings["session"]);
+        Assert.True(await page.ValidateAsync());
+        var result = Assert.IsType<MagixSourceConfiguration>(page.Configuration);
+        Assert.Equal(first, result.AccountId);
+        Assert.Equal("first", result.AccountFingerprint);
+        Assert.Equal("private browser state", result.Session);
         Assert.Contains("skycd.live_source_configuration.session", session.SecretPropertiesNames);
-        Assert.Equal(bool.TrueString, result.Settings["isEnabled"]);
+        Assert.True(result.IsEnabled);
         Assert.Equal(second, store.Read(CancellationToken.None)?.AccountId);
     }
 
@@ -351,7 +350,9 @@ public sealed class MagixPluginDiscoveryTests
         public ICatalogItemsCollection Items => this;
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        ICatalog? ICatalogQueryableCollection<ICatalog>.FindById(string id) => id == Id ? this : null;
+        event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
+        event EventHandler<CatalogItem>? IQueryableCollection<CatalogItem, string>.Changed { add { } remove { } }
+        ICatalog? IQueryableCollection<ICatalog, string>.FindById(string id) => id == Id ? this : null;
         Type IQueryable.ElementType => typeof(CatalogItem);
         System.Linq.Expressions.Expression IQueryable.Expression => QueryDocuments().Expression;
         IQueryProvider IQueryable.Provider => QueryDocuments().Provider;
