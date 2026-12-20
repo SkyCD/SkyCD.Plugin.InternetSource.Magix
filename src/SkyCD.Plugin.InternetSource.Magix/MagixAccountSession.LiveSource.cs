@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using SkyCD.SDK.Models;
 using SkyCD.Plugin.InternetSource.Magix.Configuration;
@@ -18,7 +20,7 @@ public sealed partial class MagixAccountSession
     private static readonly string AccountIdSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.AccountId));
     private static readonly string AccountFingerprintSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.AccountFingerprint));
     private static readonly string SessionSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.Session));
-    private readonly ConcurrentDictionary<string, (ICatalogMediaToken Token, string AccountId)> registered = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, RegisteredAccount> registered = new(StringComparer.Ordinal);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
 
@@ -82,7 +84,7 @@ public sealed partial class MagixAccountSession
 
     private sealed record AccountChoice(string? Id, string Label);
 
-    public async Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+    public async Task RegisterAsync(CatalogItem folder, CancellationToken cancellationToken)
     {
         var configuration = folder.Properties.GetValue<MagixSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
         if (configuration is null ||
@@ -108,7 +110,7 @@ public sealed partial class MagixAccountSession
                     .ConfigureAwait(false);
                 if (snapshot.BrowserState != configuration.Session)
                 {
-                    await PersistSessionAsync(folder.Id, token, snapshot.BrowserState, cancellationToken).ConfigureAwait(false);
+                    await PersistSessionAsync(folder.Id, snapshot.BrowserState, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -119,18 +121,18 @@ public sealed partial class MagixAccountSession
 
         if (snapshot.ProductDetails is { } products)
         {
-            await PublishProductsAsync(folder.Id, accountId, products, token, cancellationToken).ConfigureAwait(false);
+            await PublishProductsAsync(folder.Id, accountId, products, cancellationToken).ConfigureAwait(false);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        registered[folder.Id] = (token, accountId);
+        registered[folder.Id] = new RegisteredAccount(accountId);
     }
 
-    private async Task PersistSessionAsync(string folderId, ICatalogMediaToken token, string? state,
+    private async Task PersistSessionAsync(string folderId, string? state,
         CancellationToken cancellationToken)
     {
         using var repository = catalog.Active;
-        await repository.Items.UpsertAsync(token, new CatalogItem(folderId, string.Empty, CatalogItemKind.Folder)
+        await repository.Items.UpsertAsync(new CatalogItem(folderId, string.Empty, CatalogItemKind.Folder)
         {
             Properties = new PropertiesCollection
             {
@@ -140,7 +142,7 @@ public sealed partial class MagixAccountSession
     }
 
     private async Task PublishProductsAsync(string folderId, string accountId, MagixProductDetails[] products,
-        ICatalogMediaToken token, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         using var session = new MagixRemoteSession("/" + accountId, products);
         var records = session.ListDirectory("/" + accountId);
@@ -150,9 +152,17 @@ public sealed partial class MagixAccountSession
         {
             var transferPath = "/" + folderId + "/" + Path.GetFileName(record.FullName);
             activeIds.Add(transferPath);
-            await repository.Items.UpsertAsync(token,
-                new CatalogItem(transferPath, record.Name, CatalogItemKind.File) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties ?? new Dictionary<string, object?>()) },
-                cancellationToken).ConfigureAwait(false);
+            const string pluginId = "SkyCD.Plugin.InternetSource.Magix";
+            var identity = $"4:live{pluginId.Length}:{pluginId}{folderId.Length}:{folderId}{transferPath.Length}:{transferPath}";
+            var itemId = "source-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+            await repository.Items.UpsertAsync(new CatalogItem(itemId, record.Name, CatalogItemKind.File)
+            {
+                ParentId = folderId,
+                Properties = new PropertiesCollection(record.Properties ?? new Dictionary<string, object?>())
+                {
+                    [KnownPropertyKeys.LiveSourceRecordId] = transferPath
+                }
+            }, cancellationToken).ConfigureAwait(false);
         }
 
         await foreach (var record in repository.Items.GetAll(cancellationToken).ConfigureAwait(false))
@@ -163,7 +173,7 @@ public sealed partial class MagixAccountSession
                 var transferPath = "/" + folderId + "/" + recordId;
                 if (!activeIds.Contains(transferPath))
                 {
-                    await repository.Items.DeleteAsync(token, transferPath, cancellationToken).ConfigureAwait(false);
+                    await repository.Items.DeleteAsync(record.Id, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -171,16 +181,11 @@ public sealed partial class MagixAccountSession
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
+    public Task UnregisterAsync(string folderId, CancellationToken cancellationToken)
     {
-        foreach (var registration in registered)
-        {
-            if (ReferenceEquals(registration.Value.Token, token))
-            {
-                registered.TryRemove(registration);
-            }
-        }
-
+        registered.TryRemove(folderId, out _);
         return Task.CompletedTask;
     }
+
+    private sealed record RegisteredAccount(string AccountId);
 }

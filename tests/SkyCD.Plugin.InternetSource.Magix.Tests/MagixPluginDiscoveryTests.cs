@@ -162,26 +162,24 @@ public sealed class MagixPluginDiscoveryTests
         catalog.Records.Add(old with { Id = "unrelated", ParentId = "other-folder" });
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
             storage, protection, catalog);
-        var token = new TestMediaToken();
 
         await session.RegisterAsync(new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "account", Session = "protected browser state" } },
-        }, token, CancellationToken.None);
+        }, CancellationToken.None);
 
         Assert.Collection(catalog.Upserts, update =>
         {
-            Assert.Same(token, update.Token);
-            Assert.Equal("Music Maker.exe", update.Record.Name);
-            Assert.Equal("/magix-folder/magix:license:music-maker", update.Record.Id);
-            Assert.Equal("Music Maker", update.Record.Properties[KnownPropertyKeys.Title]);
+            Assert.Equal("Music Maker.exe", update.Name);
+            Assert.Equal("/magix-folder/magix:license:music-maker", update.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId));
+            Assert.Equal("Music Maker", update.Properties[KnownPropertyKeys.Title]);
         });
-        Assert.Equal((token, "/magix-folder/stale"), Assert.Single(catalog.Deletions));
+        Assert.Equal("old", Assert.Single(catalog.Deletions));
         var files = Assert.IsAssignableFrom<IRemoteCatalogFileSession>(session);
         using var destination = new MemoryStream();
         await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
             files.CopyFileToAsync("/other-folder/stale", destination, CancellationToken.None));
-        await session.UnregisterAsync(token, CancellationToken.None);
+        await session.UnregisterAsync("magix-folder", CancellationToken.None);
         await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
             files.CopyFileToAsync("/magix-folder/stale", destination, CancellationToken.None));
     }
@@ -204,7 +202,6 @@ public sealed class MagixPluginDiscoveryTests
                 return Task.FromResult<(string[]?, string?, MagixProductDetails[]?)>(([], expected.Renewed, []));
             }
         };
-        var token = new TestMediaToken();
         var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new PropertiesCollection
@@ -218,20 +215,19 @@ public sealed class MagixPluginDiscoveryTests
             }
         };
 
-        await session.RegisterAsync(folder, token, default);
+        await session.RegisterAsync(folder, default);
 
         var snapshot = Assert.IsType<MagixSnapshot>(new MagixSnapshotStore(storage, protection).Read(default, accountId));
         Assert.Equal("renewed cookies", snapshot.BrowserState);
-        var update = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogItemKind.Folder);
-        Assert.Same(token, update.Token);
-        Assert.Equal(folder.Id, update.Record.Id);
-        var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(update.Record.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+        var update = Assert.Single(catalog.Upserts, item => item.Kind == CatalogItemKind.Folder);
+        Assert.Equal(folder.Id, update.Id);
+        var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(update.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
         Assert.Equal("renewed cookies", fields["session"]);
 
         catalog.Upserts.Clear();
-        await session.RefreshAsync(folder, token, progress: null, default);
-        var hourlyUpdate = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogItemKind.Folder);
-        var hourlyFields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(hourlyUpdate.Record.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+        await session.RefreshAsync(folder, progress: null, default);
+        var hourlyUpdate = Assert.Single(catalog.Upserts, item => item.Kind == CatalogItemKind.Folder);
+        var hourlyFields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(hourlyUpdate.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
         Assert.Equal("hourly cookies", hourlyFields["session"]);
         Assert.Empty(sessions);
     }
@@ -253,16 +249,15 @@ public sealed class MagixPluginDiscoveryTests
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
-        var token = new TestMediaToken();
         var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = selected, AccountFingerprint = "first", Session = "private browser state" } }
         };
-        await session.RegisterAsync(folder, token, default);
+        await session.RegisterAsync(folder, default);
         var context = new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } };
 
         await Assert.ThrowsAsync<RemoteConnectionException>(() =>
-            session.RefreshAsync(folder, token, progress: null, default));
+            session.RefreshAsync(folder, progress: null, default));
         Assert.Single(catalog.Upserts);
         Assert.Empty(catalog.Deletions);
         await session.ExecuteMenuCommandAsync("magix.source.sign_out", context);
@@ -274,8 +269,8 @@ public sealed class MagixPluginDiscoveryTests
         var snapshot = Assert.IsType<MagixSnapshot>(store.Read(default, selected));
         Assert.Null(snapshot.BrowserState);
         Assert.Null(snapshot.ProductDetails);
-        var update = Assert.Single(catalog.Upserts, item => item.Record.Kind == CatalogItemKind.Folder);
-        var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(update.Record.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+        var update = Assert.Single(catalog.Upserts, item => item.Kind == CatalogItemKind.Folder);
+        var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(update.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
         Assert.Null(fields["session"]);
         Assert.Equal("different browser state", store.Read(default, other)?.BrowserState);
         Assert.Equal(other, store.Read(default)?.AccountId);
@@ -295,14 +290,13 @@ public sealed class MagixPluginDiscoveryTests
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
-        var token = new TestMediaToken();
         var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "existing" } }
         };
-        await session.RegisterAsync(folder, token, default);
+        await session.RegisterAsync(folder, default);
 
-        await session.RefreshAsync(folder, token, progress: null, default);
+        await session.RefreshAsync(folder, progress: null, default);
 
         Assert.Equal(1, confirm.Questions);
         Assert.Empty(catalog.Upserts);
@@ -340,7 +334,6 @@ public sealed class MagixPluginDiscoveryTests
         new(resolver, new TestNetworkAvailability(online), new MagixSnapshotStoreTests.TestStorage(),
             new MagixSnapshotStoreTests.TestProperties(), new TestCatalog());
 
-    private sealed class TestMediaToken : ICatalogMediaToken;
 
     private sealed class TestCatalog : ICatalogCollection, ICatalog, ICatalogItemsCollection
     {
@@ -348,6 +341,7 @@ public sealed class MagixPluginDiscoveryTests
         public ICatalog Active => this;
         public ICatalog CreateTemporary() => throw new NotSupportedException();
         public ICatalogItemsCollection Items => this;
+
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
@@ -362,8 +356,8 @@ public sealed class MagixPluginDiscoveryTests
         public void Dispose() { }
 
         public List<CatalogItem> Records { get; } = [];
-        public List<(ICatalogMediaToken Token, CatalogItem Record)> Upserts { get; } = [];
-        public List<(ICatalogMediaToken Token, string RecordId)> Deletions { get; } = [];
+        public List<CatalogItem> Upserts { get; } = [];
+        public List<string> Deletions { get; } = [];
         public string? OpenedCatalogPath => null;
 
         public IQueryable<CatalogItem> QueryDocuments() => Records.AsQueryable();
@@ -385,18 +379,18 @@ public sealed class MagixPluginDiscoveryTests
         public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
+        public Task UpsertAsync(CatalogItem record,
             CancellationToken cancellationToken = default)
         {
-            Upserts.Add((token, record));
+            Upserts.Add(record);
             return Task.CompletedTask;
         }
 
-        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+        public Task<bool> DeleteAsync(string sourceRecordId,
             CancellationToken cancellationToken = default)
         {
-            Deletions.Add((token, sourceRecordId));
-            return Task.CompletedTask;
+            Deletions.Add(sourceRecordId);
+            return Task.FromResult(true);
         }
     }
 

@@ -49,14 +49,14 @@ public sealed partial class MagixAccountSession
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        if (registered.TryGetValue(folderId, out var selected) && ReferenceEquals(selected.Token, registration.Token))
+        if (registered.TryGetValue(folderId, out var selected) && ReferenceEquals(selected, registration))
         {
             await SignOutAsync(registration.AccountId, cancellationToken);
             foreach (var (id, account) in registered)
             {
                 if (account.AccountId == registration.AccountId)
                 {
-                    await PersistSessionAsync(id, account.Token, null, cancellationToken);
+                    await PersistSessionAsync(id, null, cancellationToken);
                 }
             }
         }
