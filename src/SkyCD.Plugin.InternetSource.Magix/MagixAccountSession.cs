@@ -4,7 +4,6 @@ using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Localization;
-using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities;

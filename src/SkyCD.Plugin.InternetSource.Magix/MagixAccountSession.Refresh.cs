@@ -1,4 +1,3 @@
-using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.SDK.Models;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -9,11 +8,11 @@ namespace SkyCD.Plugin.InternetSource.Magix;
 
 public sealed partial class MagixAccountSession
 {
-    public async Task RefreshAsync(CatalogItem folder, ILiveSourceWriter token, IProgress<int>? progress,
+    public async Task RefreshAsync(CatalogItem folder, IProgress<int>? progress,
         CancellationToken cancellationToken)
     {
         var folderId = folder.Id;
-        if (!registered.TryGetValue(folderId, out var registration) || !ReferenceEquals(registration.Token, token))
+        if (!registered.TryGetValue(folderId, out var registration))
         {
             return;
         }
@@ -21,7 +20,7 @@ public sealed partial class MagixAccountSession
         progress?.Report(10);
         try
         {
-            await RefreshRegisteredFolderAsync(folderId, registration.AccountId, token, progress, cancellationToken);
+            await RefreshRegisteredFolderAsync(folderId, registration.AccountId, progress, cancellationToken);
         }
         catch (RemoteAuthenticationException)
         {
@@ -33,7 +32,7 @@ public sealed partial class MagixAccountSession
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (!registered.TryGetValue(folderId, out var active) || !ReferenceEquals(active.Token, token))
+            if (!registered.TryGetValue(folderId, out var active) || !ReferenceEquals(active, registration))
             {
                 return;
             }
@@ -42,9 +41,9 @@ public sealed partial class MagixAccountSession
             if (signIn?.Success == true &&
                 snapshotStore.Read(cancellationToken, registration.AccountId) is { BrowserState: { } state, ProductDetails: { } products })
             {
-                await PersistSessionAsync(folderId, token, state, cancellationToken);
+                await PersistSessionAsync(folderId, state, cancellationToken);
                 progress?.Report(70);
-                await PublishProductsAsync(folderId, registration.AccountId, products, token, cancellationToken);
+                await PublishProductsAsync(folderId, registration.AccountId, products, cancellationToken);
             }
             else if (signIn?.Error is not null)
             {
@@ -56,7 +55,7 @@ public sealed partial class MagixAccountSession
     }
 
     private async Task RefreshRegisteredFolderAsync(string folderId, string accountId,
-        ILiveSourceWriter token, IProgress<int>? progress, CancellationToken cancellationToken)
+        IProgress<int>? progress, CancellationToken cancellationToken)
     {
         MagixProductDetails[] products;
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -74,7 +73,7 @@ public sealed partial class MagixAccountSession
 
             var refreshed = await RefreshSnapshotAsync(snapshot, state, cancellationToken, selectAccount: false)
                 .ConfigureAwait(false);
-            await PersistSessionAsync(folderId, token, refreshed.BrowserState, cancellationToken).ConfigureAwait(false);
+            await PersistSessionAsync(folderId, refreshed.BrowserState, cancellationToken).ConfigureAwait(false);
             if (refreshed is not { BrowserState: not null, ProductDetails: { } currentProducts })
             {
                 throw new RemoteAuthenticationException(Provider);
@@ -88,6 +87,6 @@ public sealed partial class MagixAccountSession
         }
 
         progress?.Report(70);
-        await PublishProductsAsync(folderId, accountId, products, token, cancellationToken).ConfigureAwait(false);
+        await PublishProductsAsync(folderId, accountId, products, cancellationToken).ConfigureAwait(false);
     }
 }

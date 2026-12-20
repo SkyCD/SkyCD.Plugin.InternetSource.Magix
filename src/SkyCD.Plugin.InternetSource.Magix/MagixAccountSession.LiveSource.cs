@@ -18,7 +18,7 @@ public sealed partial class MagixAccountSession
     private static readonly string AccountIdSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.AccountId));
     private static readonly string AccountFingerprintSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.AccountFingerprint));
     private static readonly string SessionSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.Session));
-    private readonly ConcurrentDictionary<string, (ILiveSourceWriter Token, string AccountId)> registered = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, RegisteredAccount> registered = new(StringComparer.Ordinal);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
 
@@ -26,60 +26,63 @@ public sealed partial class MagixAccountSession
 
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = [FolderType];
 
-    public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
-        string? catalogParentId, CancellationToken cancellationToken = default)
+    public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
+        string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ArgumentException.ThrowIfNullOrWhiteSpace(folderType);
-        if (folderType != FolderType)
-        {
-            return Task.FromResult<PluginConfigurationPage?>(null);
-        }
-
+        if (folderType != FolderType) throw new ArgumentOutOfRangeException(nameof(folderType), folderType, "Unsupported source type.");
         var existingAccounts = snapshotStore.ReadAccounts(cancellationToken)
-            .Where(snapshot => snapshot.BrowserState is not null)
-            .ToArray();
+            .Where(snapshot => snapshot.BrowserState is not null).ToArray();
         var current = snapshotStore.Read(cancellationToken);
-        var choices = existingAccounts
-            .Select((snapshot, index) => new AccountChoice(snapshot.AccountId,
+        var choices = existingAccounts.Select((snapshot, index) => new AccountChoice(snapshot.AccountId,
                 snapshot.AccountEmail ?? $"MAGIX account {index + 1}"))
-            .Append(new AccountChoice(null, "Sign in to a MAGIX account"))
-            .ToArray();
-        var selected = Array.FindIndex(choices, choice => current is not null && choice.Id == current.AccountId);
-        var picker = new MagixAccountPicker
+            .Append(new AccountChoice(null, "Sign in to a MAGIX account")).ToArray();
+        var initial = initialConfiguration as MagixSourceConfiguration;
+        var selected = Array.FindIndex(choices, choice => choice.Id == (initial?.AccountId ?? current?.AccountId));
+        var picker = new MagixAccountPicker { ItemsSource = choices, SelectedIndex = selected >= 0 ? selected : 0 };
+        return Task.FromResult<ILiveSourceConfigurationArea>(new ConfigurationArea(this, picker, initial));
+    }
+
+    private sealed class ConfigurationArea(MagixAccountSession owner, MagixAccountPicker picker,
+        MagixSourceConfiguration? initial) : ILiveSourceConfigurationArea
+    {
+        private readonly object? originalSelection = picker.SelectedItem;
+        private MagixSourceConfiguration configuration = initial ?? new();
+        public object Content => picker;
+        public bool IsChanged => !Equals(originalSelection, picker.SelectedItem);
+        public ILiveSourceConfigurationModel Configuration => configuration;
+        public void Dispose() { }
+        public async Task<bool> ValidateAsync(CancellationToken cancellationToken = default)
         {
-            ItemsSource = choices,
-            SelectedIndex = selected >= 0 ? selected : 0
-        };
-        return Task.FromResult<PluginConfigurationPage?>(new(() => picker, async token =>
-        {
-            token.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
+            Avalonia.Controls.DataValidationErrors.SetErrors(picker, null);
             var choice = picker.SelectedItem as AccountChoice;
             var connection = choice?.Id is { } id
-                ? snapshotStore.Read(token, id) is { BrowserState: not null }
+                ? owner.snapshotStore.Read(cancellationToken, id) is { BrowserState: not null }
                     ? new MagixSignInResult(true, id)
-                    : SignInFailure(Text("message.magix.account_required", "Select a signed-in MAGIX account."))
-                : await SignInAsync(null, token);
-            return connection is { Success: true, AccountId: { } accountId } &&
-                snapshotStore.Read(token, accountId) is { BrowserState: not null } snapshot
-                ? new PluginConfigurationResult
+                    : SignInFailure(owner.Text("message.magix.account_required", "Select a signed-in MAGIX account."))
+                : await owner.SignInAsync(null, cancellationToken);
+            if (connection is { Success: true, AccountId: { } accountId } &&
+                owner.snapshotStore.Read(cancellationToken, accountId) is { BrowserState: not null } snapshot)
+            {
+                configuration = new MagixSourceConfiguration
                 {
-                    Success = true,
-                    Settings = new Dictionary<string, string?>
-                    {
-                        [AccountIdSetting] = accountId,
-                        [AccountFingerprintSetting] = snapshot.AccountFingerprint,
-                        [SessionSetting] = snapshot.BrowserState,
-                        ["isEnabled"] = bool.TrueString,
-                    },
-                }
-                : new PluginConfigurationResult { Success = false, Canceled = connection is null, Error = connection?.Error };
-        }));
+                    AccountId = accountId,
+                    AccountFingerprint = snapshot.AccountFingerprint,
+                    Session = snapshot.BrowserState,
+                    IsEnabled = initial?.IsEnabled ?? true
+                };
+                return true;
+            }
+            if (connection?.Error is { } error) Avalonia.Controls.DataValidationErrors.SetErrors(picker, new[] { error });
+            return false;
+        }
     }
 
     private sealed record AccountChoice(string? Id, string Label);
 
-    public async Task RegisterAsync(CatalogItem folder, ILiveSourceWriter token, CancellationToken cancellationToken)
+    public async Task RegisterAsync(CatalogItem folder, CancellationToken cancellationToken)
     {
         var configuration = folder.Properties.GetValue<MagixSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
         if (configuration is null ||
@@ -105,7 +108,7 @@ public sealed partial class MagixAccountSession
                     .ConfigureAwait(false);
                 if (snapshot.BrowserState != configuration.Session)
                 {
-                    await PersistSessionAsync(folder.Id, token, snapshot.BrowserState, cancellationToken).ConfigureAwait(false);
+                    await PersistSessionAsync(folder.Id, snapshot.BrowserState, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -116,17 +119,18 @@ public sealed partial class MagixAccountSession
 
         if (snapshot.ProductDetails is { } products)
         {
-            await PublishProductsAsync(folder.Id, accountId, products, token, cancellationToken).ConfigureAwait(false);
+            await PublishProductsAsync(folder.Id, accountId, products, cancellationToken).ConfigureAwait(false);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        registered[folder.Id] = (token, accountId);
+        registered[folder.Id] = new RegisteredAccount(accountId);
     }
 
-    private async Task PersistSessionAsync(string folderId, ILiveSourceWriter token, string? state,
+    private async Task PersistSessionAsync(string folderId, string? state,
         CancellationToken cancellationToken)
     {
-        await token.UpsertAsync(new CatalogItem(folderId, string.Empty, CatalogItemKind.Folder)
+        using var repository = catalog.Active;
+        await repository.Items.UpsertAsync(new CatalogItem(folderId, string.Empty, CatalogItemKind.Folder)
         {
             Properties = new PropertiesCollection
             {
@@ -136,7 +140,7 @@ public sealed partial class MagixAccountSession
     }
 
     private async Task PublishProductsAsync(string folderId, string accountId, MagixProductDetails[] products,
-        ILiveSourceWriter token, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         using var session = new MagixRemoteSession("/" + accountId, products);
         var records = session.ListDirectory("/" + accountId);
@@ -146,7 +150,8 @@ public sealed partial class MagixAccountSession
         {
             var transferPath = "/" + folderId + "/" + Path.GetFileName(record.FullName);
             activeIds.Add(transferPath);
-            await token.UpsertAsync(new CatalogItem(transferPath, record.Name, CatalogItemKind.File) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties ?? new Dictionary<string, object?>()) },
+            await repository.Items.UpsertAsync(
+                new CatalogItem(transferPath, record.Name, CatalogItemKind.File) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties ?? new Dictionary<string, object?>()) }.InSourceFolder("SkyCD.Plugin.InternetSource.Magix", folderId),
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -158,7 +163,7 @@ public sealed partial class MagixAccountSession
                 var transferPath = "/" + folderId + "/" + recordId;
                 if (!activeIds.Contains(transferPath))
                 {
-                    await token.DeleteAsync(transferPath, cancellationToken).ConfigureAwait(false);
+                    await repository.Items.DeleteAsync(record.Id, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -166,16 +171,11 @@ public sealed partial class MagixAccountSession
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    public Task UnregisterAsync(ILiveSourceWriter token, CancellationToken cancellationToken)
+    public Task UnregisterAsync(string folderId, CancellationToken cancellationToken)
     {
-        foreach (var registration in registered)
-        {
-            if (ReferenceEquals(registration.Value.Token, token))
-            {
-                registered.TryRemove(registration);
-            }
-        }
-
+        registered.TryRemove(folderId, out _);
         return Task.CompletedTask;
     }
+
+    private sealed record RegisteredAccount(string AccountId);
 }
