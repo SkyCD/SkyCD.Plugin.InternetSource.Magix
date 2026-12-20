@@ -16,7 +16,7 @@ public sealed partial class MagixAccountSession
         await Dispatcher.UIThread.InvokeAsync(() => QuestionDialog.AskAsync(title, question, icon: QuestionIcon.Question))
             == SkyCD.UI.Dialogs.QuestionResult.Yes;
 
-    public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+    public IReadOnlyCollection<MenuContribution> MenuContributions =>
     [
         new(SignOutCommand, Text("menu.tools.magix.sign_out", "Sign out of MAGIX"), "Tools"),
     ];
