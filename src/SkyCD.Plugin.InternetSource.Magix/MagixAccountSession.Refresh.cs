@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.SDK.Models;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -8,7 +9,7 @@ namespace SkyCD.Plugin.InternetSource.Magix;
 
 public sealed partial class MagixAccountSession
 {
-    public async Task RefreshAsync(CatalogItem folder, ICatalogMediaToken token, IProgress<int>? progress,
+    public async Task RefreshAsync(CatalogItem folder, ILiveSourceWriter token, IProgress<int>? progress,
         CancellationToken cancellationToken)
     {
         var folderId = folder.Id;
@@ -55,7 +56,7 @@ public sealed partial class MagixAccountSession
     }
 
     private async Task RefreshRegisteredFolderAsync(string folderId, string accountId,
-        ICatalogMediaToken token, IProgress<int>? progress, CancellationToken cancellationToken)
+        ILiveSourceWriter token, IProgress<int>? progress, CancellationToken cancellationToken)
     {
         MagixProductDetails[] products;
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);

@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
@@ -32,7 +33,7 @@ public sealed partial class MagixAccountSession
 
     void IDisposable.Dispose() => registered.Clear();
 
-    private (RemoteLocation Location, string RecordPath, string FolderId, ICatalogMediaToken Token) ResolveFilePath(string path)
+    private (RemoteLocation Location, string RecordPath, string FolderId, ILiveSourceWriter Token) ResolveFilePath(string path)
     {
         if (path.Length < 3 || !path.StartsWith('/'))
         {

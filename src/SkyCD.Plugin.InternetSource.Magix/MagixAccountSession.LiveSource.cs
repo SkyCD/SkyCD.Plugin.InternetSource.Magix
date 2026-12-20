@@ -18,7 +18,7 @@ public sealed partial class MagixAccountSession
     private static readonly string AccountIdSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.AccountId));
     private static readonly string AccountFingerprintSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.AccountFingerprint));
     private static readonly string SessionSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.Session));
-    private readonly ConcurrentDictionary<string, (ICatalogMediaToken Token, string AccountId)> registered = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (ILiveSourceWriter Token, string AccountId)> registered = new(StringComparer.Ordinal);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
 
@@ -79,7 +79,7 @@ public sealed partial class MagixAccountSession
 
     private sealed record AccountChoice(string? Id, string Label);
 
-    public async Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+    public async Task RegisterAsync(CatalogItem folder, ILiveSourceWriter token, CancellationToken cancellationToken)
     {
         var configuration = folder.Properties.GetValue<MagixSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
         if (configuration is null ||
@@ -123,11 +123,10 @@ public sealed partial class MagixAccountSession
         registered[folder.Id] = (token, accountId);
     }
 
-    private async Task PersistSessionAsync(string folderId, ICatalogMediaToken token, string? state,
+    private async Task PersistSessionAsync(string folderId, ILiveSourceWriter token, string? state,
         CancellationToken cancellationToken)
     {
-        using var repository = catalog.Active;
-        await repository.Items.UpsertAsync(token, new CatalogItem(folderId, string.Empty, CatalogItemKind.Folder)
+        await token.UpsertAsync(new CatalogItem(folderId, string.Empty, CatalogItemKind.Folder)
         {
             Properties = new PropertiesCollection
             {
@@ -137,7 +136,7 @@ public sealed partial class MagixAccountSession
     }
 
     private async Task PublishProductsAsync(string folderId, string accountId, MagixProductDetails[] products,
-        ICatalogMediaToken token, CancellationToken cancellationToken)
+        ILiveSourceWriter token, CancellationToken cancellationToken)
     {
         using var session = new MagixRemoteSession("/" + accountId, products);
         var records = session.ListDirectory("/" + accountId);
@@ -147,8 +146,7 @@ public sealed partial class MagixAccountSession
         {
             var transferPath = "/" + folderId + "/" + Path.GetFileName(record.FullName);
             activeIds.Add(transferPath);
-            await repository.Items.UpsertAsync(token,
-                new CatalogItem(transferPath, record.Name, CatalogItemKind.File) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties ?? new Dictionary<string, object?>()) },
+            await token.UpsertAsync(new CatalogItem(transferPath, record.Name, CatalogItemKind.File) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties ?? new Dictionary<string, object?>()) },
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -160,7 +158,7 @@ public sealed partial class MagixAccountSession
                 var transferPath = "/" + folderId + "/" + recordId;
                 if (!activeIds.Contains(transferPath))
                 {
-                    await repository.Items.DeleteAsync(token, transferPath, cancellationToken).ConfigureAwait(false);
+                    await token.DeleteAsync(transferPath, cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -168,7 +166,7 @@ public sealed partial class MagixAccountSession
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
+    public Task UnregisterAsync(ILiveSourceWriter token, CancellationToken cancellationToken)
     {
         foreach (var registration in registered)
         {

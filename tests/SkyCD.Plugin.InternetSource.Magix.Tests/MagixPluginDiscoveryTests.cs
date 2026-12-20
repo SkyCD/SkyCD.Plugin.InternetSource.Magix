@@ -163,7 +163,7 @@ public sealed class MagixPluginDiscoveryTests
         catalog.Records.Add(old with { Id = "unrelated", ParentId = "other-folder" });
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
             storage, protection, catalog);
-        var token = new TestMediaToken();
+        var token = new TestMediaToken(catalog);
 
         await session.RegisterAsync(new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
@@ -205,7 +205,7 @@ public sealed class MagixPluginDiscoveryTests
                 return Task.FromResult<(string[]?, string?, MagixProductDetails[]?)>(([], expected.Renewed, []));
             }
         };
-        var token = new TestMediaToken();
+        var token = new TestMediaToken(catalog);
         var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new PropertiesCollection
@@ -254,7 +254,7 @@ public sealed class MagixPluginDiscoveryTests
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
-        var token = new TestMediaToken();
+        var token = new TestMediaToken(catalog);
         var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = selected, AccountFingerprint = "first", Session = "private browser state" } }
@@ -296,7 +296,7 @@ public sealed class MagixPluginDiscoveryTests
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
             storage, protection, catalog)
         { ConfirmAccountActionAsync = confirm.AskAsync };
-        var token = new TestMediaToken();
+        var token = new TestMediaToken(catalog);
         var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "existing" } }
@@ -341,7 +341,11 @@ public sealed class MagixPluginDiscoveryTests
         new(resolver, new TestNetworkAvailability(online), new MagixSnapshotStoreTests.TestStorage(),
             new MagixSnapshotStoreTests.TestProperties(), new TestCatalog());
 
-    private sealed class TestMediaToken : ICatalogMediaToken;
+    private sealed class TestMediaToken(TestCatalog catalog) : ILiveSourceWriter
+    {
+        public Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default) => catalog.UpsertAsync(this, record, cancellationToken);
+        public Task DeleteAsync(string sourceRecordId, CancellationToken cancellationToken = default) => catalog.DeleteAsync(this, sourceRecordId, cancellationToken);
+    }
 
     private sealed class TestCatalog : ICatalogCollection, ICatalog, ICatalogItemsCollection
     {
@@ -361,8 +365,8 @@ public sealed class MagixPluginDiscoveryTests
         public void Dispose() { }
 
         public List<CatalogItem> Records { get; } = [];
-        public List<(ICatalogMediaToken Token, CatalogItem Record)> Upserts { get; } = [];
-        public List<(ICatalogMediaToken Token, string RecordId)> Deletions { get; } = [];
+        public List<(ILiveSourceWriter Token, CatalogItem Record)> Upserts { get; } = [];
+        public List<(ILiveSourceWriter Token, string RecordId)> Deletions { get; } = [];
         public string? OpenedCatalogPath => null;
 
         public IQueryable<CatalogItem> QueryDocuments() => Records.AsQueryable();
@@ -384,14 +388,14 @@ public sealed class MagixPluginDiscoveryTests
         public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
+        public Task UpsertAsync(ILiveSourceWriter token, CatalogItem record,
             CancellationToken cancellationToken = default)
         {
             Upserts.Add((token, record));
             return Task.CompletedTask;
         }
 
-        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+        public Task DeleteAsync(ILiveSourceWriter token, string sourceRecordId,
             CancellationToken cancellationToken = default)
         {
             Deletions.Add((token, sourceRecordId));
