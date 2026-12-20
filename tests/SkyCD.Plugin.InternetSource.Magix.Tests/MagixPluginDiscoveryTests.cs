@@ -171,7 +171,7 @@ public sealed class MagixPluginDiscoveryTests
         Assert.Collection(catalog.Upserts, update =>
         {
             Assert.Equal("Music Maker.exe", update.Name);
-            Assert.Equal("/magix-folder/magix:license:music-maker", update.SourceRecordId);
+            Assert.Equal("/magix-folder/magix:license:music-maker", update.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId));
             Assert.Equal("Music Maker", update.Properties[KnownPropertyKeys.Title]);
         });
         Assert.Equal("old", Assert.Single(catalog.Deletions));
@@ -341,6 +341,7 @@ public sealed class MagixPluginDiscoveryTests
         public ICatalog Active => this;
         public ICatalog CreateTemporary() => throw new NotSupportedException();
         public ICatalogItemsCollection Items => this;
+        public ICatalogActionLogCollection ActionLog { get; } = new CatalogActionLogSnapshot([]);
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
