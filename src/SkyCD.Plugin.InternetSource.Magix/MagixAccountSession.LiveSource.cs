@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using SkyCD.SDK.Models;
 using SkyCD.Plugin.InternetSource.Magix.Configuration;
@@ -150,9 +152,17 @@ public sealed partial class MagixAccountSession
         {
             var transferPath = "/" + folderId + "/" + Path.GetFileName(record.FullName);
             activeIds.Add(transferPath);
-            await repository.Items.UpsertAsync(
-                new CatalogItem(transferPath, record.Name, CatalogItemKind.File) { Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties ?? new Dictionary<string, object?>()) }.InSourceFolder("SkyCD.Plugin.InternetSource.Magix", folderId),
-                cancellationToken).ConfigureAwait(false);
+            const string pluginId = "SkyCD.Plugin.InternetSource.Magix";
+            var identity = $"4:live{pluginId.Length}:{pluginId}{folderId.Length}:{folderId}{transferPath.Length}:{transferPath}";
+            var itemId = "source-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+            await repository.Items.UpsertAsync(new CatalogItem(itemId, record.Name, CatalogItemKind.File)
+            {
+                ParentId = folderId,
+                Properties = new PropertiesCollection(record.Properties ?? new Dictionary<string, object?>())
+                {
+                    [KnownPropertyKeys.LiveSourceRecordId] = transferPath
+                }
+            }, cancellationToken).ConfigureAwait(false);
         }
 
         await foreach (var record in repository.Items.GetAll(cancellationToken).ConfigureAwait(false))
