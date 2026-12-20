@@ -5,7 +5,11 @@ using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
+using System.Collections;
+using System.Linq;
+using System.Linq.Expressions;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Tests;
@@ -21,8 +25,8 @@ public sealed class MagixSnapshotStoreTests
         var store = new MagixSnapshotStore(storage, protection);
 
         store.Save(expected, default);
-        var record = Assert.IsType<PluginDocumentRecord>(storage.Get("account"));
-        Assert.StartsWith("protected-", Assert.IsType<string>(record.Fields["skycd.magix_session"]));
+        var record = Assert.IsType<MagixAccountRecord>(storage.FindById("account"));
+        Assert.StartsWith("protected-", Assert.IsType<string>(record.ProtectedSnapshot));
 
         var reopened = new MagixSnapshotStore(storage, protection);
         var snapshot = Assert.IsType<MagixSnapshot>(reopened.Read(default));
@@ -38,7 +42,7 @@ public sealed class MagixSnapshotStoreTests
         var snapshot = new MagixSnapshot("account", "fingerprint", "test-cookie", DateTimeOffset.UtcNow, []);
 
         Assert.Throws<MagixProtectedPropertyException>(() => store.Save(snapshot, default));
-        Assert.Null(storage.Get("current"));
+        Assert.Null(storage.FindById("current"));
     }
 
     [Fact]
@@ -50,7 +54,7 @@ public sealed class MagixSnapshotStoreTests
 
         var locked = new MagixSnapshotStore(storage, new TestProperties());
         Assert.Null(locked.Read(default));
-        Assert.NotNull(storage.Get("current"));
+        Assert.NotNull(storage.FindById("current"));
     }
 
     [Fact]
@@ -69,24 +73,31 @@ public sealed class MagixSnapshotStoreTests
         Assert.Equal("renewed-cookie", store.Read(default, "first")?.BrowserState);
     }
 
-    internal sealed class TestStorage : IPluginDatabaseService, IPluginCollection
+    internal sealed class TestStorage : IPluginDatabaseService, IPluginCollection<MagixAccountRecord, string>
     {
-        private readonly Dictionary<string, PluginDocumentRecord> records = new();
-
+        private readonly Dictionary<string, MagixAccountRecord> records = new();
         public string Name => "account";
-
-        public IPluginCollection OpenCollection(string name)
+        public IPluginCollection<TRecord, TId> GetCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull
         {
             Assert.Equal(Name, name);
-            return this;
+            return (IPluginCollection<TRecord, TId>)(object)this;
         }
-
-        public IPluginTemporaryCollection CreateTemporaryCollection(string name) => throw new NotSupportedException();
-
-        public PluginDocumentRecord? Get(string id) => records.GetValueOrDefault(id);
-        public IReadOnlyList<PluginDocumentRecord> GetAll() => [.. records.Values];
-        public void Upsert(string id, IReadOnlyDictionary<string, object?> fields) => records[id] = new(id, fields);
-        public void Delete(string id) => records.Remove(id);
+        public IPluginSettingsCollection<TSettings, TId> GetSettingsCollection<TSettings, TId>() where TSettings : class, IModel<TId>, new() where TId : notnull => throw new NotSupportedException();
+        public IPluginTemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull => throw new NotSupportedException();
+        public event EventHandler<MagixAccountRecord>? Changed { add { } remove { } }
+        public MagixAccountRecord? FindById(string id) => records.GetValueOrDefault(id);
+        public MagixAccountRecord? this[string id] { get => FindById(id); set { if (value is null) records.Remove(id); else records[id] = value; } }
+        private IQueryable<MagixAccountRecord> Query => records.Values.AsQueryable();
+        public Type ElementType => Query.ElementType;
+        public Expression Expression => Query.Expression;
+        public IQueryProvider Provider => Query.Provider;
+        public bool IsReadOnly => false;
+        public void Add(MagixAccountRecord item) => records[item.Id] = item;
+        public void Clear() => records.Clear();
+        public bool Contains(MagixAccountRecord item) => Equals(FindById(item.Id), item);
+        public bool Remove(MagixAccountRecord item) => records.Remove(item.Id);
+        public IEnumerator<MagixAccountRecord> GetEnumerator() => Query.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     internal sealed class TestProperties(bool canProtect = true) : IEncryptedPropertyService
