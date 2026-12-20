@@ -11,6 +11,5 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
         <ProjectReference Include="../../src/SkyCD.Plugin.InternetSource.Magix/SkyCD.Plugin.InternetSource.Magix.csproj"/>
-        <PackageReference Include="SkyCD.Testing" Version="[3.0.0-alpha.9]" />
     </ItemGroup>
 </Project>

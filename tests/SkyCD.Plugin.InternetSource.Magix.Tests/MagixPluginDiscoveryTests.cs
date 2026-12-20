@@ -1,4 +1,3 @@
-using SkyCD.Testing;
 using SkyCD.Plugin.InternetSource.Magix.Configuration;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Models;
@@ -342,7 +341,7 @@ public sealed class MagixPluginDiscoveryTests
         public ICatalog Active => this;
         public ICatalog CreateTemporary() => throw new NotSupportedException();
         public ICatalogItemsCollection Items => this;
-        public IActionLogCollection ActionLog { get; } = new InMemoryActionLogCollection();
+
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
