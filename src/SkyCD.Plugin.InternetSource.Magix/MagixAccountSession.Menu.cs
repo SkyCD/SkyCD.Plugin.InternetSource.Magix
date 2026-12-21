@@ -1,3 +1,6 @@
+using System.Linq;
+using SkyCD.SDK.Models;
+using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Ui;
 using Avalonia;
@@ -16,23 +19,17 @@ public sealed partial class MagixAccountSession
         await Dispatcher.UIThread.InvokeAsync(() => QuestionDialog.AskAsync(title, question, icon: QuestionIcon.Question))
             == SkyCD.UI.Dialogs.QuestionResult.Yes;
 
-    public IReadOnlyCollection<MenuContribution> MenuContributions =>
+    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions =>
     [
-        new(SignOutCommand, Text("menu.tools.magix.sign_out", "Sign out of MAGIX"), "Tools"),
+        new PluginMenuItem(SignOutCommand, Text("menu.tools.magix.sign_out", "Sign out of MAGIX"), "Tools") { Run = (_, selection, token) => ExecuteAsync(selection, token) },
     ];
 
-    public async Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-        CancellationToken cancellationToken = default)
+    private async Task ExecuteAsync(IReadOnlyCollection<CatalogItem> selection, CancellationToken cancellationToken)
     {
-        if (commandId != SignOutCommand)
-        {
-            return;
-        }
-
-        var folderId = context.Properties?.GetValueOrDefault("EntryId");
+        var folderId = selection.Count == 1 ? selection.Single().Id : null;
         if (folderId is null || !registered.TryGetValue(folderId, out var registration))
         {
-            if (context.HostApi is { } host)
+            if (hostApi is { } host)
             {
                 await host.NotifyAsync(Text("message.magix.selected_source_required",
                     "Select a MAGIX source folder first."), cancellationToken);
