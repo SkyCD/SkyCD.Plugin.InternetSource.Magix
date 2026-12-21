@@ -254,17 +254,17 @@ public sealed class MagixPluginDiscoveryTests
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = selected, AccountFingerprint = "first", Session = "private browser state" } }
         };
         await session.RegisterAsync(folder, default);
-        var context = new MenuCommandContext { Properties = new Dictionary<string, string> { ["EntryId"] = "magix-folder" } };
+        var item = Assert.Single(session.MenuContributions);
 
         await Assert.ThrowsAsync<RemoteConnectionException>(() =>
             session.RefreshAsync(folder, progress: null, default));
         Assert.Single(catalog.Upserts);
         Assert.Empty(catalog.Deletions);
-        await session.ExecuteMenuCommandAsync("magix.source.sign_out", context);
+        await item.ExecuteAsync(catalog, [folder]);
         Assert.NotNull(store.Read(default, selected)?.BrowserState);
 
         confirm.Answer = QuestionResult.Yes;
-        await session.ExecuteMenuCommandAsync("magix.source.sign_out", context);
+        await item.ExecuteAsync(catalog, [folder]);
 
         var snapshot = Assert.IsType<MagixSnapshot>(store.Read(default, selected));
         Assert.Null(snapshot.BrowserState);
