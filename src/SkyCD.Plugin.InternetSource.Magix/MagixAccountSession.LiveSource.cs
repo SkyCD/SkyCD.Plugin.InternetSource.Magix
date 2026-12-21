@@ -1,16 +1,16 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Plugin.InternetSource.Magix.Configuration;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Properties;
 using System.Collections.Concurrent;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.Plugin.InternetSource.Magix.Views;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Sources;
+
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.Sources.Live.Configuration;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
@@ -22,7 +22,6 @@ public sealed partial class MagixAccountSession
     private static readonly string SessionSetting = JsonNamingPolicy.CamelCase.ConvertName(nameof(MagixSourceConfiguration.Session));
     private readonly ConcurrentDictionary<string, RegisteredAccount> registered = new(StringComparer.Ordinal);
 
-    public LiveSourceType Type => LiveSourceType.InternetSource;
 
     public System.Type ConfigurationModelType => typeof(MagixSourceConfiguration);
 

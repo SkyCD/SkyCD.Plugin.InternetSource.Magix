@@ -1,7 +1,7 @@
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Items;
+
+using SkyCD.SDK.Database.Catalog.Properties;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
@@ -36,6 +36,17 @@ internal sealed class MagixCatalogFiles(HttpClient client)
         Path.GetExtension(address.AbsolutePath).Length > 0
             ? address
             : null;
+
+    internal async Task<bool> ExistsAsync(Uri address, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Head, address);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+        if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Gone)
+            return false;
+        response.EnsureSuccessStatusCode();
+        return true;
+    }
 
     internal async Task<Stream> OpenAsync(Uri address, CancellationToken cancellationToken, string? expectedMimeType = null)
     {

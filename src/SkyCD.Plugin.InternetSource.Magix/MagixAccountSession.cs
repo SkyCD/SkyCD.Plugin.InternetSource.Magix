@@ -1,20 +1,19 @@
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.Catalog;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.PluginData;
 using SkyCD.SDK.Localization;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Networking;
+using SkyCD.SDK.UI;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.UI.Menu;
+using SkyCD.SDK.Database.Catalog.Properties;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed partial class MagixAccountSession : ILiveSource, IHasSecretProperties, IRemoteCatalogFileSession, IMenuPluginCapability
+public sealed partial class MagixAccountSession : IInternetSourceCapability, IHasSecretProperties, IDisposable, IMenuPluginCapability
 {
     private static readonly SemaphoreSlim Gate = new(1);
     private const string Provider = "magix";
@@ -28,13 +27,13 @@ public sealed partial class MagixAccountSession : ILiveSource, IHasSecretPropert
     private readonly MagixSnapshotStore snapshotStore;
     private readonly ICatalogCollection catalog;
     private readonly ITranslationService? translations;
-    private readonly IHostCommandApi? hostApi;
+    private readonly IUserInterfaceService? hostApi;
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(MagixAccountSession).Assembly, "SkyCD.Plugin.InternetSource.Magix.Translations.");
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
         IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogCollection catalog,
-        ITranslationService? translations = null, IHostCommandApi? hostApi = null)
+        ITranslationService? translations = null, IUserInterfaceService? hostApi = null)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;

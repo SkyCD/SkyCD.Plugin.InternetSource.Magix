@@ -1,5 +1,5 @@
 using SkyCD.Plugin.InternetSource.Magix.Configuration;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using System;
 using System.Collections.Generic;
@@ -10,8 +10,8 @@ using System.Threading.Tasks;
 using System.Net;
 using System.Net.Http.Headers;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Properties;
+
+using SkyCD.SDK.Database.Catalog.Properties;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Tests;
@@ -107,10 +107,35 @@ public sealed class MagixCatalogFilesTests
         Assert.Equal(new byte[] { 1, 2, 3 }, destination.ToArray());
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK, true)]
+    [InlineData(HttpStatusCode.NotFound, false)]
+    [InlineData(HttpStatusCode.Gone, false)]
+    public async Task ExistenceCheckUsesOnlyResponseHeaders(HttpStatusCode status, bool exists)
+    {
+        using var handler = new AssetHandler("application/octet-stream", "application/octet-stream", headStatus: status);
+        using var client = new HttpClient(handler);
+        var source = new MagixCatalogFiles(client);
+        Assert.Equal(exists, await source.ExistsAsync(new Uri("https://downloads.magix.com/installer.exe"), CancellationToken.None));
+        Assert.Equal(1, handler.RequestCount);
+        Assert.False(handler.BodyDisposed);
+    }
+
+    [Fact]
+    public async Task ExistenceCheckPropagatesAuthenticationFailure()
+    {
+        using var handler = new AssetHandler("application/octet-stream", "application/octet-stream", headStatus: HttpStatusCode.Unauthorized);
+        using var client = new HttpClient(handler);
+        var source = new MagixCatalogFiles(client);
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            source.ExistsAsync(new Uri("https://downloads.magix.com/installer.exe"), CancellationToken.None));
+        Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
+    }
+
     private static CatalogItem CreateFile(string name, string address, string? mimeType = null) => new("file", name, CatalogItemKind.File)
     {
         ParentId = "account",
-        Properties = new SkyCD.SDK.Properties.PropertiesCollection
+        Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
         {
             [MagixRemoteSession.RecordIdProperty] = "magix:license:example",
             [KnownPropertyKeys.MimeType] = mimeType,

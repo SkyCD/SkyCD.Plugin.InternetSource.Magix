@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Collections;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Models;
 

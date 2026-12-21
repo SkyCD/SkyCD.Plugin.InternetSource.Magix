@@ -1,7 +1,8 @@
 using SkyCD.Plugin.InternetSource.Magix.Configuration;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Collections;
+using SkyCD.SDK.Database.Catalog.Properties;
 using System.IO;
 using System.Linq;
 using System;
@@ -10,17 +11,19 @@ using System.Collections.Generic;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using System.Threading;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Sources.Exceptions;
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
+using SkyCD.SDK.Sources;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.Sources.Live.Configuration;
+using SkyCD.SDK.Sources.Exceptions;
 using SkyCD.SDK.Attributes;
-using SkyCD.SDK.Services;
 using SkyCD.SDK.Localization;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.Networking;
+using SkyCD.SDK.UI;
+using SkyCD.SDK.UI.Menu;
+using SkyCD.SDK.UI.Dialogs;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Tests;
@@ -30,11 +33,11 @@ public sealed class MagixPluginDiscoveryTests
     [Fact]
     public async Task InspectionWithoutAMimeTypeIsUnsupported()
     {
-        ICatalogFileSource source = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
+        ICatalogFileSourceCapability source = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
             new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), new TestCatalog());
         var file = new CatalogItem("manual", "manual.pdf", CatalogItemKind.File)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
             {
                 [MagixRemoteSession.RecordIdProperty] = "magix:license:example",
                 ["URL"] = "https://downloads.magix.com/manual.pdf"
@@ -53,7 +56,7 @@ public sealed class MagixPluginDiscoveryTests
         Assert.Contains("SkyCD.Plugin.Icon.ico", assembly.GetManifestResourceNames());
         var resolver = new TestIconResolver();
         var session = CreateSession(resolver, online: false);
-        Assert.Equal(LiveSourceType.InternetSource, Assert.IsAssignableFrom<ILiveSource>(session).Type);
+        Assert.IsAssignableFrom<IInternetSourceCapability>(session);
         Assert.Equal("magix.account", Assert.Single(session.SupportedFolderTypes));
         Assert.Equal("magix", session.Scheme);
         Assert.Empty(assembly.GetCustomAttributes<RequiredPluginAttribute>());
@@ -93,7 +96,7 @@ public sealed class MagixPluginDiscoveryTests
 
         public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Catalog = catalog;
 
-        public System.Collections.Generic.IReadOnlyList<SkyCD.SDK.Capabilities.AutoTranslation.ConfiguredAutomaticTranslator>
+        public System.Collections.Generic.IReadOnlyList<SkyCD.SDK.Localization.AutomaticTranslation.ConfiguredAutomaticTranslator>
             ConfiguredAutomaticTranslators => [];
 
         public System.Threading.Tasks.Task<string> DoAutomaticTranslatationAsync(string serviceId, string text,
@@ -124,7 +127,7 @@ public sealed class MagixPluginDiscoveryTests
             CancellationToken.None, selectAccount: false);
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
             storage, protection, new TestCatalog());
-        using var page = Assert.IsAssignableFrom<SkyCD.SDK.Capabilities.Sources.ILiveSourceConfigurationArea>(
+        using var page = Assert.IsAssignableFrom<SkyCD.SDK.Sources.Live.Configuration.ILiveSourceConfigurationArea>(
             await session.CreateConfigurationAreaAsync("magix.account", null, null, null));
         var picker = Assert.IsAssignableFrom<Avalonia.Controls.ComboBox>(page.Content);
         Assert.Equal(3, picker.ItemCount);
@@ -156,7 +159,7 @@ public sealed class MagixPluginDiscoveryTests
         var old = new CatalogItem("old", "Old product", CatalogItemKind.File)
         {
             ParentId = "magix-folder",
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [MagixRemoteSession.RecordIdProperty] = "stale" },
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { [MagixRemoteSession.RecordIdProperty] = "stale" },
         };
         catalog.Records.Add(old);
         catalog.Records.Add(old with { Id = "unrelated", ParentId = "other-folder" });
@@ -165,7 +168,7 @@ public sealed class MagixPluginDiscoveryTests
 
         await session.RegisterAsync(new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "account", Session = "protected browser state" } },
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "account", Session = "protected browser state" } },
         }, CancellationToken.None);
 
         Assert.Collection(catalog.Upserts, update =>
@@ -175,13 +178,13 @@ public sealed class MagixPluginDiscoveryTests
             Assert.Equal("Music Maker", update.Properties[KnownPropertyKeys.Title]);
         });
         Assert.Equal("old", Assert.Single(catalog.Deletions));
-        var files = Assert.IsAssignableFrom<IRemoteCatalogFileSession>(session);
+        var files = Assert.IsAssignableFrom<IInternetSourceCapability>(session);
         using var destination = new MemoryStream();
         await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
-            files.CopyFileToAsync("/other-folder/stale", destination, CancellationToken.None));
+            files.DownloadAsync(new CatalogItem("test", "file", CatalogItemKind.File) { Properties = new() { [KnownPropertyKeys.LiveSourceRecordId] = "/other-folder/stale" } }, destination, CancellationToken.None));
         await session.UnregisterAsync("magix-folder", CancellationToken.None);
         await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
-            files.CopyFileToAsync("/magix-folder/stale", destination, CancellationToken.None));
+            files.DownloadAsync(new CatalogItem("test", "file", CatalogItemKind.File) { Properties = new() { [KnownPropertyKeys.LiveSourceRecordId] = "/magix-folder/stale" } }, destination, CancellationToken.None));
     }
 
     [Fact]
@@ -251,7 +254,7 @@ public sealed class MagixPluginDiscoveryTests
         { ConfirmAccountActionAsync = confirm.AskAsync };
         var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = selected, AccountFingerprint = "first", Session = "private browser state" } }
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = selected, AccountFingerprint = "first", Session = "private browser state" } }
         };
         await session.RegisterAsync(folder, default);
         var item = Assert.Single(session.MenuContributions);
@@ -292,7 +295,7 @@ public sealed class MagixPluginDiscoveryTests
         { ConfirmAccountActionAsync = confirm.AskAsync };
         var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "existing" } }
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { [KnownPropertyKeys.LiveSourceConfiguration] = new MagixSourceConfiguration { AccountId = accountId, AccountFingerprint = "existing" } }
         };
         await session.RegisterAsync(folder, default);
 
@@ -342,7 +345,7 @@ public sealed class MagixPluginDiscoveryTests
         public ICatalog CreateTemporary() => throw new NotSupportedException();
         public ICatalogItemsCollection Items => this;
 
-        public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
+        public SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
         event EventHandler<CatalogItem>? IQueryableCollection<CatalogItem, string>.Changed { add { } remove { } }
