@@ -1,9 +1,9 @@
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.PluginData;
 using System.Text.Json;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 

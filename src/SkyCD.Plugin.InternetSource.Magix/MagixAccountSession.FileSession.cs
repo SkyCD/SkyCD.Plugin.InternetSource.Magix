@@ -1,20 +1,43 @@
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Catalog.Properties;
+using System.Linq;
+
+using SkyCD.Plugin.InternetSource.Magix.Sources;
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
 public sealed partial class MagixAccountSession
 {
-    IReadOnlyList<RemoteEntry> IRemoteCatalogSession.ListDirectory(string path)
+    public async Task<bool> ExistsAsync(CatalogItem item, CancellationToken cancellationToken = default)
     {
-        var (location, _, _) = ResolveFilePath(path);
-        using var session = Connect(location, CancellationToken.None);
-        return session.ListDirectory(location.Path);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (item.Kind != CatalogItemKind.File || item.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId) is not { } path)
+            return false;
+        try
+        {
+            var (location, recordPath, folderId) = ResolveFilePath(path);
+            using var session = await Task.Run(() => Connect(location, cancellationToken), cancellationToken).ConfigureAwait(false);
+            if (snapshotStore.Read(cancellationToken, GetAccountId(location)) is { BrowserState: { } state })
+            {
+                await PersistSessionAsync(folderId, state, cancellationToken).ConfigureAwait(false);
+            }
+            var entry = session.ListDirectory(location.Path).FirstOrDefault(entry => entry.FullName == recordPath);
+            if (entry?.Properties?.GetValueOrDefault("URL") is not string url || !Uri.TryCreate(url, UriKind.Absolute, out var address))
+                return false;
+            return await CatalogFiles.ExistsAsync(address, cancellationToken).ConfigureAwait(false);
+        }
+        catch (RemoteDirectoryNotFoundException)
+        {
+            return false;
+        }
     }
 
-    async Task IRemoteCatalogFileSession.CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
+    public async Task DownloadAsync(CatalogItem item, Stream destination, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var path = item.Kind == CatalogItemKind.File ? item.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId) : null;
+        if (path is null) throw new FileNotFoundException(item.Name);
         var (location, recordPath, folderId) = ResolveFilePath(path);
         using var session = await Task.Run(() => Connect(location, cancellationToken), cancellationToken)
             .ConfigureAwait(false);

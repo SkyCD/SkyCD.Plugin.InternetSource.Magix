@@ -1,10 +1,9 @@
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Properties;
 using System;
 using System.Linq;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Tests;

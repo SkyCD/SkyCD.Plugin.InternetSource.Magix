@@ -1,8 +1,8 @@
 using SkyCD.Plugin.InternetSource.Magix.Models;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
+using SkyCD.SDK.Database.Catalog.Items;
+
+using SkyCD.Plugin.InternetSource.Magix.Sources;
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 

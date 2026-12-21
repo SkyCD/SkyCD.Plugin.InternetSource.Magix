@@ -1,8 +1,8 @@
 using System.Linq;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.Plugin.InternetSource.Magix.Models;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.UI.Menu;
+using SkyCD.SDK.UI.Dialogs;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;

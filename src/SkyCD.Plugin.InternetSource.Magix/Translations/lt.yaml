@@ -31,3 +31,7 @@ exceptions:
             magix_session_isolation_exception: "„MAGIX“ prisijungimo langui nepavyko atskirti prisijungimo sesijos."
             magix_service_center_exception: "Nepavyko perskaityti „MAGIX Service Center“ duomenų. Patikrinkite ryšį ir bandykite dar kartą."
             magix_protected_property_exception: "„SkyCD“ nepavyko apsaugoti arba atrakinti „MAGIX“ savybės."
+            remote_authentication_exception: "{0} autentifikacija nepavyko. Patikrinkite naudotojo vardą ir slaptažodį."
+            remote_connection_exception: "Nepavyko prisijungti prie {0} serverio {1}."
+            remote_directory_not_found_exception: "Nuotolinis aplankas nerastas: {0}"
+            remote_platform_not_supported_exception: "{0} šaltiniai palaikomi tik Windows sistemoje."

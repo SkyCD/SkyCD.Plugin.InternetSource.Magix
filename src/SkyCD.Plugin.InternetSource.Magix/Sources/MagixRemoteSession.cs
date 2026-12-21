@@ -1,9 +1,9 @@
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Properties;
 using System.Security.Cryptography;
 using System.Text;
 using SkyCD.Plugin.InternetSource.Magix.Models;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
+using SkyCD.Plugin.InternetSource.Magix.Sources;
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 

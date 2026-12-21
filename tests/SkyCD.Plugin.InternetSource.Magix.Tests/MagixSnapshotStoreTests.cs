@@ -1,12 +1,11 @@
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.PluginData;
 using System;
 using System.Collections.Generic;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+using SkyCD.SDK.Database.Collections;
 using System.Collections;
 using System.Linq;
 using System.Linq.Expressions;
@@ -83,7 +82,7 @@ public sealed class MagixSnapshotStoreTests
             return (IPluginCollection<TRecord, TId>)(object)this;
         }
         public IPluginSettingsCollection<TSettings, TId> GetSettingsCollection<TSettings, TId>() where TSettings : class, IModel<TId>, new() where TId : notnull => throw new NotSupportedException();
-        public IPluginTemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull => throw new NotSupportedException();
+        public ITemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull => throw new NotSupportedException();
         public event EventHandler<MagixAccountRecord>? Changed { add { } remove { } }
         public MagixAccountRecord? FindById(string id) => records.GetValueOrDefault(id);
         public MagixAccountRecord? this[string id] { get => FindById(id); set { if (value is null) records.Remove(id); else records[id] = value; } }

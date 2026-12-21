@@ -31,3 +31,7 @@ exceptions:
             magix_session_isolation_exception: "The MAGIX sign-in window could not isolate the sign-in session."
             magix_service_center_exception: "MAGIX Service Center could not be read. Check the connection and try again."
             magix_protected_property_exception: "SkyCD could not protect or unlock a MAGIX property."
+            remote_authentication_exception: "{0} authentication failed. Check the user name and password."
+            remote_connection_exception: "Could not connect to the {0} server {1}."
+            remote_directory_not_found_exception: "The remote directory was not found: {0}"
+            remote_platform_not_supported_exception: "{0} sources are only supported on Windows."
