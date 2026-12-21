@@ -16,8 +16,12 @@ public sealed partial class MagixAccountSession
             return false;
         try
         {
-            var (location, recordPath, _) = ResolveFilePath(path);
+            var (location, recordPath, folderId) = ResolveFilePath(path);
             using var session = await Task.Run(() => Connect(location, cancellationToken), cancellationToken).ConfigureAwait(false);
+            if (snapshotStore.Read(cancellationToken, GetAccountId(location)) is { BrowserState: { } state })
+            {
+                await PersistSessionAsync(folderId, state, cancellationToken).ConfigureAwait(false);
+            }
             var entry = session.ListDirectory(location.Path).FirstOrDefault(entry => entry.FullName == recordPath);
             if (entry?.Properties?.GetValueOrDefault("URL") is not string url || !Uri.TryCreate(url, UriKind.Absolute, out var address))
                 return false;
