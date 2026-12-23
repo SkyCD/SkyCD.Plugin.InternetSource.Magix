@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using SkyCD.IO.IconResolver;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
@@ -20,22 +19,6 @@ internal static class MagixInstallerArtwork
             if (icon is not null)
             {
                 return icon;
-            }
-
-            if (OperatingSystem.IsWindows())
-            {
-                try
-                {
-                    var path = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
-                    if (File.Exists(path) && FileIconResolver.ResolveWindowsPath(path, 32) is { } local)
-                    {
-                        return icon = local.Data.ToArray();
-                    }
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or COMException)
-                {
-                    // The Windows Installer artwork is optional; the usual association remains usable.
-                }
             }
 
             if (!online)

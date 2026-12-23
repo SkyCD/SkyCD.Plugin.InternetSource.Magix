@@ -17,6 +17,12 @@ public sealed class HttpExecutableRangeReaderTests
     private static readonly Uri Source = new("https://example.test/installer.exe");
 
     [Fact]
+    public async Task OfflineInstallerArtworkDoesNotRequirePlatformSpecificFiles()
+    {
+        Assert.Null(await MagixInstallerArtwork.GetAsync(online: false, CancellationToken.None));
+    }
+
+    [Fact]
     public void ReadsAcrossPagesAndReusesAlreadyFetchedRanges()
     {
         var data = Enumerable.Range(0, 10000).Select(index => (byte)(index % 251)).ToArray();
