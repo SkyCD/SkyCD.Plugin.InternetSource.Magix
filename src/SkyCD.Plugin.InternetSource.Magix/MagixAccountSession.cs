@@ -193,7 +193,10 @@ public sealed partial class MagixAccountSession : IInternetSourceCapability, IHa
                 throw new RemoteAuthenticationException(Provider);
             }
 
-            return new MagixRemoteSession(location.Path, products);
+            var installerIcon = products.Length > 0
+                ? MagixInstallerArtwork.GetAsync(networkAvailability.IsOnline, cancellationToken).GetAwaiter().GetResult()
+                : null;
+            return new MagixRemoteSession(location.Path, products, installerIcon);
         }
         catch (MagixServiceCenterException exception)
         {

@@ -25,7 +25,8 @@ public sealed class MagixRemoteSessionTests
         [
             new("Example", "test-serial", [new("Installer", installer, true), new("Manual", manual, false)])
         ];
-        using var session = new MagixRemoteSession("/account", products);
+        byte[] installerIcon = [0, 0, 1, 0, 1, 0];
+        using var session = new MagixRemoteSession("/account", products, installerIcon);
         var entries = session.ListDirectory("/account");
         Assert.Collection(entries, entry =>
         {
@@ -34,7 +35,8 @@ public sealed class MagixRemoteSessionTests
             Assert.Equal(installer.AbsoluteUri, entry.Properties["URL"]);
             Assert.Equal("/account/magix:license:example", entry.FullName);
             Assert.Equal("Example", entry.Properties[KnownPropertyKeys.Title]);
-            Assert.False(entry.Properties.ContainsKey(KnownPropertyKeys.Icon));
+            var icon = Assert.IsType<byte[]>(entry.Properties[KnownPropertyKeys.Icon]);
+            Assert.Equal(installerIcon, icon);
         }, entry =>
         {
             Assert.Equal("manual.pdf", entry.Name);
@@ -45,6 +47,7 @@ public sealed class MagixRemoteSessionTests
         });
 
         using var reopened = new MagixRemoteSession("/account", products);
+        Assert.DoesNotContain(KnownPropertyKeys.Icon, reopened.ListDirectory("/account").First().Properties!.Keys);
         Assert.Equal(entries.Select(entry => entry.FullName), reopened.ListDirectory("/account").Select(entry => entry.FullName));
         Assert.Throws<RemoteDirectoryNotFoundException>(() => session.ListDirectory("/missing"));
     }
