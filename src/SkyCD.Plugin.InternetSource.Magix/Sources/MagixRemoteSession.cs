@@ -83,17 +83,6 @@ internal sealed class MagixRemoteSession(string rootPath, MagixProductDetails[] 
             properties["Serial number"] = serial;
         }
 
-        var icon = Path.GetExtension(name).ToLowerInvariant() switch
-        {
-            ".exe" => "installer",
-            ".pdf" => "pdf-document",
-            _ => null
-        };
-        if (icon is not null)
-        {
-            properties[KnownPropertyKeys.Icon] = icon;
-        }
-
         var safeName = name.Replace('/', '_').Replace('\\', '_');
         return new RemoteEntry(safeName, rootPath + "/" + recordId, rootPath, false, 0, null, null)
         {

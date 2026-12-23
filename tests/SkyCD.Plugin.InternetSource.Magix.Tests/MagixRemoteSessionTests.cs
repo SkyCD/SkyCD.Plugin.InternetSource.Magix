@@ -34,12 +34,14 @@ public sealed class MagixRemoteSessionTests
             Assert.Equal(installer.AbsoluteUri, entry.Properties["URL"]);
             Assert.Equal("/account/magix:license:example", entry.FullName);
             Assert.Equal("Example", entry.Properties[KnownPropertyKeys.Title]);
+            Assert.False(entry.Properties.ContainsKey(KnownPropertyKeys.Icon));
         }, entry =>
         {
             Assert.Equal("manual.pdf", entry.Name);
             Assert.Equal(manual.AbsoluteUri, entry.Properties!["URL"]);
             Assert.False(entry.Properties.ContainsKey("Serial number"));
             Assert.False(entry.Properties.ContainsKey(KnownPropertyKeys.Title));
+            Assert.False(entry.Properties.ContainsKey(KnownPropertyKeys.Icon));
         });
 
         using var reopened = new MagixRemoteSession("/account", products);
