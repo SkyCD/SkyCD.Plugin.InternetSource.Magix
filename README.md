@@ -51,8 +51,9 @@ published version reaches the marketplace without extra steps.
 6. The folder holds one entry per registered product, named after the product with an `.exe` suffix,
    for example `Music Maker.exe` for the [Music Maker](https://www.magix.com/us/music-editing/music-maker/)
    program, plus one entry for every other download the account offers, such as a PDF manual. That
-   suffix is what gives the entry its installer icon. The serial number, when the account has one, is
-   stored on a protected `Serial number` property.
+   installer entry uses the Windows Installer icon when available. PDF manuals use the desktop
+   file-type association. The serial number, when the account has one, is stored on a protected
+   `Serial number` property.
 7. Select the folder and press **F5** (**Refresh**) to read the account again. Turn on **Keep
    updated** from the folder's context menu and SkyCD refreshes the folder about once an hour while
    it runs.
@@ -67,6 +68,10 @@ SkyCD can also inspect the downloads, for example a PDF manual, to collect metad
 page. Before it transfers such a file it checks that the address is a download over an encrypted web
 connection on a `magix.com` host, and that the file type the server reports matches the type
 recorded in the catalog. When either check fails it stops instead of transferring the file.
+
+When online, the plugin reads icon resources from each installer download using HTTP byte ranges.
+If extraction is unavailable, the ordinary file association supplies the icon. The plugin release
+contains neither an installer executable nor its artwork.
 
 ## Sign-in and connection problems
 

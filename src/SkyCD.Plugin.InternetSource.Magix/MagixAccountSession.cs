@@ -24,6 +24,7 @@ public sealed partial class MagixAccountSession : IInternetSourceCapability, IHa
 
     private readonly IPluginIconResolver iconResolver;
     private readonly INetworkAvailability networkAvailability;
+    private readonly IHttpClientService httpClient;
     private readonly MagixSnapshotStore snapshotStore;
     private readonly ICatalogCollection catalog;
     private readonly ITranslationService? translations;
@@ -33,10 +34,11 @@ public sealed partial class MagixAccountSession : IInternetSourceCapability, IHa
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
         IPluginDatabaseService storage, IEncryptedPropertyService protectedProperties, ICatalogCollection catalog,
-        ITranslationService? translations = null, IUserInterfaceService? hostApi = null)
+        IHttpClientService httpClient, ITranslationService? translations = null, IUserInterfaceService? hostApi = null)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
+        this.httpClient = httpClient;
         this.catalog = catalog;
         this.translations = translations;
         this.hostApi = hostApi;
@@ -193,7 +195,9 @@ public sealed partial class MagixAccountSession : IInternetSourceCapability, IHa
                 throw new RemoteAuthenticationException(Provider);
             }
 
-            return new MagixRemoteSession(location.Path, products);
+            var installerIcons = Task.Run(() => MagixInstallerArtwork.GetAsync(httpClient, products, networkAvailability.IsOnline, cancellationToken),
+                cancellationToken).GetAwaiter().GetResult();
+            return new MagixRemoteSession(location.Path, products, installerIcons);
         }
         catch (MagixServiceCenterException exception)
         {

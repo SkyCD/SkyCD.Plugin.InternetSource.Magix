@@ -1,6 +1,7 @@
 using SkyCD.SDK.Database.Catalog.Properties;
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
@@ -25,7 +26,8 @@ public sealed class MagixRemoteSessionTests
         [
             new("Example", "test-serial", [new("Installer", installer, true), new("Manual", manual, false)])
         ];
-        using var session = new MagixRemoteSession("/account", products);
+        byte[] installerIcon = [0, 0, 1, 0, 1, 0];
+        using var session = new MagixRemoteSession("/account", products, new Dictionary<Uri, byte[]> { [installer] = installerIcon });
         var entries = session.ListDirectory("/account");
         Assert.Collection(entries, entry =>
         {
@@ -34,15 +36,19 @@ public sealed class MagixRemoteSessionTests
             Assert.Equal(installer.AbsoluteUri, entry.Properties["URL"]);
             Assert.Equal("/account/magix:license:example", entry.FullName);
             Assert.Equal("Example", entry.Properties[KnownPropertyKeys.Title]);
+            var icon = Assert.IsType<byte[]>(entry.Properties[KnownPropertyKeys.Icon]);
+            Assert.Equal(installerIcon, icon);
         }, entry =>
         {
             Assert.Equal("manual.pdf", entry.Name);
             Assert.Equal(manual.AbsoluteUri, entry.Properties!["URL"]);
             Assert.False(entry.Properties.ContainsKey("Serial number"));
             Assert.False(entry.Properties.ContainsKey(KnownPropertyKeys.Title));
+            Assert.False(entry.Properties.ContainsKey(KnownPropertyKeys.Icon));
         });
 
         using var reopened = new MagixRemoteSession("/account", products);
+        Assert.DoesNotContain(KnownPropertyKeys.Icon, reopened.ListDirectory("/account").First().Properties!.Keys);
         Assert.Equal(entries.Select(entry => entry.FullName), reopened.ListDirectory("/account").Select(entry => entry.FullName));
         Assert.Throws<RemoteDirectoryNotFoundException>(() => session.ListDirectory("/missing"));
     }

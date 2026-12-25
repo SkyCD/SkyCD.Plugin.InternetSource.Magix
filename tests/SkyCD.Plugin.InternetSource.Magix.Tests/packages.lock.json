@@ -73,6 +73,11 @@
         "resolved": "12.1.6",
         "contentHash": "55fcjPpzkzPaSSMczUjpKHKWcuJo6dJHHkLXgT8nMP80ijYASzdPdf86173R7CqPitw8E8nJ229Jqpu/EyUVow=="
       },
+      "Espresso3389.HttpStream": {
+        "type": "Transitive",
+        "resolved": "2.0.76",
+        "contentHash": "/ba8Z8IWWWIgiQnzraOM/wn9bNMnlawz1odJgxcC/l6BM13axLfKhbrA9eesXxTCHBxDKUTgw93T41J4nLCkPQ=="
+      },
       "GirCore.Gio-2.0": {
         "type": "Transitive",
         "resolved": "0.8.1",
@@ -133,16 +138,123 @@
       },
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
-        "resolved": "1.4.0",
-        "contentHash": "rfsDyJUfwpjYhWqoYyPvF5E5MZve3UgkpkMp9OELxEICUmlCyKMcapbGS9ty3BBOuMW8heVb9sL6cX6CZm/fyQ==",
+        "resolved": "1.7.0",
+        "contentHash": "mKOqpKJv1wabZi9gXIZWPPZ1JpgtTRujs7OiBcRgAAVptjqX5GOE15irDHGaUZcnS4ctwNkCp8+dUBeqcR8OKw==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
+        }
+      },
+      "SkyCD.IO.IconResolver": {
+        "type": "Transitive",
+        "resolved": "0.3.0",
+        "contentHash": "3YXQax7tadC/yUE4YpkXi0gbQsHU1eLmU2c2cdobO0/NYUAJYSNMBfR6SJ/xaz/LEtqr7C6YXeBOqOrD/hvwsA==",
+        "dependencies": {
+          "Espresso3389.HttpStream": "2.0.76",
+          "GirCore.Gio-2.0": "0.8.1",
+          "SkyCD.IO.FileSystem": "1.7.0",
+          "Vanara.PInvoke.Shell32": "5.0.8"
         }
       },
       "System.Diagnostics.DiagnosticSource": {
         "type": "Transitive",
         "resolved": "11.0.0",
         "contentHash": "+boRR9uSKiIPtFeRLGwO5xylhDF80xpwM+dmk5jgIqqeUKLbujGkGICMTKqQrBzKO6fIp8BU8DV6YZkQukqo3A=="
+      },
+      "Vanara.Core": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "o7BEq3KuLK1J4TVRuaoX7wv0SMoFFwSKglZCpWSYtxPiIYUeQ0JLNyG1/2E4e0J1T5CbzZy56y03S0zO33/9wQ=="
+      },
+      "Vanara.PInvoke.ComCtl32": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "ZYa2GNmyxttTdNVyQqLqd+JRpHR+03JplbV2hobsoKc797TBLLC0T0JtW5TA/+7pG9knGvxTMwVOXbssfAoBjQ==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8",
+          "Vanara.PInvoke.User32": "5.0.8"
+        }
+      },
+      "Vanara.PInvoke.Cryptography": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "BmwKE+cgCG4xRESNzAssRlrzmSOmWq7Wuu2hQ6yDbu5coTii/if9DcMH6HQFWnXkdmeZLKKAvvuT5rwwdPX/7w==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8"
+        }
+      },
+      "Vanara.PInvoke.Gdi32": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "B5zvmPGxV8SPrA3HKWwnpeaeHi3sQhZ/nMAfz1hM7aaDMOL2bll7Aqf7WWdKzn0ZF+2eR13Z3CDWvqniGLU29w==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8"
+        }
+      },
+      "Vanara.PInvoke.Kernel32": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "wMbnoPky02qu+ftcy5AEtMTBVg9p3rtdj/uYgtRag0auZ0WPTUVXd5HCAnMDgA4yJs3o6wS/siy1gxl413UV+g==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8"
+        }
+      },
+      "Vanara.PInvoke.Ole": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "c2iepqjD4S3nHRSF1mMdxdWAL9AQlq/w/JnlwsV3oJyklu0lf4wNVW+e9TkXZsx+9xuiboAx1ofu2ic0ruDIIw==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8",
+          "Vanara.PInvoke.Rpc": "5.0.8"
+        }
+      },
+      "Vanara.PInvoke.Rpc": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "8cgMx9q8TY6riXLY2WM6VQ95Y7u0OhZ+wz8hHySH2uIsZW46WhCTzlNk2t8Z80mq/4r3iO5hF43vEYB47lGWZA==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8",
+          "Vanara.PInvoke.Security": "5.0.8"
+        }
+      },
+      "Vanara.PInvoke.Security": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "Rfx4z3hgEOK9bvHmekpYbsXTa0WcJNE1wHKmyaOCdOtuYb9qWW9100lkHYHnLYUh+0oTa6rJSadln/Lw1pnoZg==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8",
+          "Vanara.PInvoke.Cryptography": "5.0.8",
+          "Vanara.PInvoke.Kernel32": "5.0.8"
+        }
+      },
+      "Vanara.PInvoke.Shell32": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "EJgaXxx05mktd4vmR/1n16Kdy1zs2I4A9y8I1udt42TtQSsUDyEKqqLIp6nLIfDL+hUgR+2M4FFA/RWcVhUnIQ==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8",
+          "Vanara.PInvoke.ComCtl32": "5.0.8",
+          "Vanara.PInvoke.Ole": "5.0.8",
+          "Vanara.PInvoke.ShlwApi": "5.0.8"
+        }
+      },
+      "Vanara.PInvoke.ShlwApi": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "s35ra/Tn0YQFUhQ7jrLkjL+1lG33KnPo6H/iQKks3DTfoMdcdqj7Wg1VXrwSuhB44lS5VXS+vyNUlXL02CxAzg==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8",
+          "Vanara.PInvoke.Kernel32": "5.0.8"
+        }
+      },
+      "Vanara.PInvoke.User32": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "9usOK/ZNraX3cyWPTly4A9DDYePWbmuuqLXXN/FDSWvQb3Sv8siFYMycIqaO50pHlhlSz/wFpiN6m2aEep3rmw==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8",
+          "Vanara.PInvoke.Gdi32": "5.0.8",
+          "Vanara.PInvoke.Kernel32": "5.0.8"
+        }
       },
       "xunit.abstractions": {
         "type": "Transitive",
@@ -188,7 +300,8 @@
         "type": "Project",
         "dependencies": {
           "AngleSharp": "[1.10.4, )",
-          "Avalonia.Controls.WebView": "[12.1.2, )"
+          "Avalonia.Controls.WebView": "[12.1.2, )",
+          "SkyCD.IO.IconResolver": "[0.3.0, )"
         }
       }
     }
