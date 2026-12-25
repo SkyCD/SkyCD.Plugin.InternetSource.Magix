@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Net;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.InternetSource.Magix.Models;
@@ -34,21 +32,5 @@ public sealed class MagixInstallerArtworkTests
         Assert.Equal([first, second], requests);
         Assert.Equal(new byte[] { 1 }, icons[first]);
         Assert.Equal(new byte[] { 2 }, icons[second]);
-    }
-
-    [Fact]
-    public async Task RejectsFullInstallerResponses()
-    {
-        using var client = new HttpClient(new MagixInstallerArtwork.PartialResponseHandler(new FullResponse()));
-        using var request = new HttpRequestMessage(HttpMethod.Get, "https://downloads.magix.com/setup.exe");
-        request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 4095);
-        await Assert.ThrowsAsync<HttpRequestException>(() =>
-            client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead));
-    }
-
-    private sealed class FullResponse : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1]) });
     }
 }

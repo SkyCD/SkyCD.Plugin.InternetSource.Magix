@@ -147,8 +147,9 @@
       "SkyCD.IO.IconResolver": {
         "type": "Transitive",
         "resolved": "0.3.0",
-        "contentHash": "yToY/C57eeLsfpBfm9GvlI20hymoJNeg4eBloB0wPORRQcJWAecepO79P6G+l/Rv3LKxBTDltbWcESFA8kCykA==",
+        "contentHash": "hs68t3ObJzPA++KR26bfyZ0a2b2hPsHV1L66/6VxAbokG80RqlMJgYKYV0OmmXz1JDm21HkHCKiO0oNAxeC3nA==",
         "dependencies": {
+          "Espresso3389.HttpStream": "2.0.76",
           "GirCore.Gio-2.0": "0.8.1",
           "SkyCD.IO.FileSystem": "1.7.0",
           "Vanara.PInvoke.Shell32": "5.0.8"
@@ -300,7 +301,6 @@
         "dependencies": {
           "AngleSharp": "[1.10.4, )",
           "Avalonia.Controls.WebView": "[12.1.2, )",
-          "Espresso3389.HttpStream": "[2.0.76, )",
           "SkyCD.IO.IconResolver": "[0.3.0, )"
         }
       }
