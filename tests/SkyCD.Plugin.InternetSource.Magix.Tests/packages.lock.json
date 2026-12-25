@@ -147,7 +147,7 @@
       "SkyCD.IO.IconResolver": {
         "type": "Transitive",
         "resolved": "0.3.0",
-        "contentHash": "hs68t3ObJzPA++KR26bfyZ0a2b2hPsHV1L66/6VxAbokG80RqlMJgYKYV0OmmXz1JDm21HkHCKiO0oNAxeC3nA==",
+        "contentHash": "3YXQax7tadC/yUE4YpkXi0gbQsHU1eLmU2c2cdobO0/NYUAJYSNMBfR6SJ/xaz/LEtqr7C6YXeBOqOrD/hvwsA==",
         "dependencies": {
           "Espresso3389.HttpStream": "2.0.76",
           "GirCore.Gio-2.0": "0.8.1",
