@@ -1,6 +1,7 @@
 using SkyCD.SDK.Database.Catalog.Properties;
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
@@ -26,7 +27,7 @@ public sealed class MagixRemoteSessionTests
             new("Example", "test-serial", [new("Installer", installer, true), new("Manual", manual, false)])
         ];
         byte[] installerIcon = [0, 0, 1, 0, 1, 0];
-        using var session = new MagixRemoteSession("/account", products, installerIcon);
+        using var session = new MagixRemoteSession("/account", products, new Dictionary<Uri, byte[]> { [installer] = installerIcon });
         var entries = session.ListDirectory("/account");
         Assert.Collection(entries, entry =>
         {

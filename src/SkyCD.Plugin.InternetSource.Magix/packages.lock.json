@@ -17,11 +17,17 @@
           "Avalonia": "12.0.0"
         }
       },
+      "Espresso3389.HttpStream": {
+        "type": "Direct",
+        "requested": "[2.0.76, )",
+        "resolved": "2.0.76",
+        "contentHash": "/ba8Z8IWWWIgiQnzraOM/wn9bNMnlawz1odJgxcC/l6BM13axLfKhbrA9eesXxTCHBxDKUTgw93T41J4nLCkPQ=="
+      },
       "SkyCD.IO.IconResolver": {
         "type": "Direct",
-        "requested": "[0.2.0, )",
-        "resolved": "0.2.0",
-        "contentHash": "5Ge82HVqeKHGT8EJqpk4h9C0OyQJMIDmWSGuukc+RNGO3+OWZoZ2DrwI2NR3J8YwEWk7ZXFp2uIEkmeFSXdt6w==",
+        "requested": "[0.3.0, )",
+        "resolved": "0.3.0",
+        "contentHash": "yToY/C57eeLsfpBfm9GvlI20hymoJNeg4eBloB0wPORRQcJWAecepO79P6G+l/Rv3LKxBTDltbWcESFA8kCykA==",
         "dependencies": {
           "GirCore.Gio-2.0": "0.8.1",
           "SkyCD.IO.FileSystem": "1.7.0",

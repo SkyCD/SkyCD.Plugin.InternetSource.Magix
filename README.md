@@ -69,11 +69,9 @@ page. Before it transfers such a file it checks that the address is a download o
 connection on a `magix.com` host, and that the file type the server reports matches the type
 recorded in the catalog. When either check fails it stops instead of transferring the file.
 
-On every platform, when online, the plugin retrieves only bounded PE resource ranges from a fixed
-Windows Installer build on the
-[Microsoft symbol server](https://msdl.microsoft.com/download/symbols/msiexec.exe/EC036D9E2d000/msiexec.exe).
-It caches the extracted icon in memory and falls back to the ordinary file association if extraction is
-unavailable. Neither the executable nor its extracted icon is included in the plugin release.
+When online, the plugin reads icon resources from each installer download using HTTP byte ranges.
+If extraction is unavailable, the ordinary file association supplies the icon. The plugin release
+contains neither an installer executable nor its artwork.
 
 ## Sign-in and connection problems
 

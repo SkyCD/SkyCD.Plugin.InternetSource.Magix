@@ -73,6 +73,11 @@
         "resolved": "12.1.6",
         "contentHash": "55fcjPpzkzPaSSMczUjpKHKWcuJo6dJHHkLXgT8nMP80ijYASzdPdf86173R7CqPitw8E8nJ229Jqpu/EyUVow=="
       },
+      "Espresso3389.HttpStream": {
+        "type": "Transitive",
+        "resolved": "2.0.76",
+        "contentHash": "/ba8Z8IWWWIgiQnzraOM/wn9bNMnlawz1odJgxcC/l6BM13axLfKhbrA9eesXxTCHBxDKUTgw93T41J4nLCkPQ=="
+      },
       "GirCore.Gio-2.0": {
         "type": "Transitive",
         "resolved": "0.8.1",
@@ -141,8 +146,8 @@
       },
       "SkyCD.IO.IconResolver": {
         "type": "Transitive",
-        "resolved": "0.2.0",
-        "contentHash": "5Ge82HVqeKHGT8EJqpk4h9C0OyQJMIDmWSGuukc+RNGO3+OWZoZ2DrwI2NR3J8YwEWk7ZXFp2uIEkmeFSXdt6w==",
+        "resolved": "0.3.0",
+        "contentHash": "yToY/C57eeLsfpBfm9GvlI20hymoJNeg4eBloB0wPORRQcJWAecepO79P6G+l/Rv3LKxBTDltbWcESFA8kCykA==",
         "dependencies": {
           "GirCore.Gio-2.0": "0.8.1",
           "SkyCD.IO.FileSystem": "1.7.0",
@@ -295,7 +300,8 @@
         "dependencies": {
           "AngleSharp": "[1.10.4, )",
           "Avalonia.Controls.WebView": "[12.1.2, )",
-          "SkyCD.IO.IconResolver": "[0.2.0, )"
+          "Espresso3389.HttpStream": "[2.0.76, )",
+          "SkyCD.IO.IconResolver": "[0.3.0, )"
         }
       }
     }
