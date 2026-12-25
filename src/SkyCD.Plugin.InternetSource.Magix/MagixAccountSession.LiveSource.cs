@@ -143,7 +143,7 @@ public sealed partial class MagixAccountSession
     private async Task PublishProductsAsync(string folderId, string accountId, MagixProductDetails[] products,
         CancellationToken cancellationToken)
     {
-        var installerIcons = await MagixInstallerArtwork.GetAsync(products, networkAvailability.IsOnline, cancellationToken).ConfigureAwait(false);
+        var installerIcons = await MagixInstallerArtwork.GetAsync(httpClient, products, networkAvailability.IsOnline, cancellationToken).ConfigureAwait(false);
         using var session = new MagixRemoteSession("/" + accountId, products, installerIcons);
         var records = session.ListDirectory("/" + accountId);
         using var repository = catalog.Active;

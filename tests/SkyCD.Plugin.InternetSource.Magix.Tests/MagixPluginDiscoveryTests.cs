@@ -34,7 +34,7 @@ public sealed class MagixPluginDiscoveryTests
     public async Task InspectionWithoutAMimeTypeIsUnsupported()
     {
         ICatalogFileSourceCapability source = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
-            new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), new TestCatalog());
+            new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), new TestCatalog(), new TestHttpClientService());
         var file = new CatalogItem("manual", "manual.pdf", CatalogItemKind.File)
         {
             Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
@@ -80,7 +80,7 @@ public sealed class MagixPluginDiscoveryTests
     {
         var translations = new LithuanianTranslations();
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
-            new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), new TestCatalog(),
+            new MagixSnapshotStoreTests.TestStorage(), new MagixSnapshotStoreTests.TestProperties(), new TestCatalog(), new TestHttpClientService(),
             translations: translations);
 
         Assert.Single(typeof(MagixAccountSession).GetConstructors());
@@ -126,7 +126,7 @@ public sealed class MagixPluginDiscoveryTests
         store.Save(new MagixSnapshot(signedOut, "signed-out", null, DateTimeOffset.UtcNow, []),
             CancellationToken.None, selectAccount: false);
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
-            storage, protection, new TestCatalog());
+            storage, protection, new TestCatalog(), new TestHttpClientService());
         using var page = Assert.IsAssignableFrom<SkyCD.SDK.Sources.Live.Configuration.ILiveSourceConfigurationArea>(
             await session.CreateConfigurationAreaAsync("magix.account", null, null, null));
         var picker = Assert.IsAssignableFrom<Avalonia.Controls.ComboBox>(page.Content);
@@ -164,7 +164,7 @@ public sealed class MagixPluginDiscoveryTests
         catalog.Records.Add(old);
         catalog.Records.Add(old with { Id = "unrelated", ParentId = "other-folder" });
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
-            storage, protection, catalog);
+            storage, protection, catalog, new TestHttpClientService());
 
         await session.RegisterAsync(new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
@@ -196,7 +196,7 @@ public sealed class MagixPluginDiscoveryTests
         var accountId = Guid.NewGuid().ToString("N");
         var sessions = new Queue<(string Previous, string Renewed)>([("catalog cookies", "renewed cookies"), ("renewed cookies", "hourly cookies")]);
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
-            storage, protection, catalog)
+            storage, protection, catalog, new TestHttpClientService())
         {
             ReadSessionAsync = (state, _) =>
             {
@@ -250,7 +250,7 @@ public sealed class MagixPluginDiscoveryTests
         var catalog = new TestCatalog();
         var confirm = new TestDialogs();
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(false),
-            storage, protection, catalog)
+            storage, protection, catalog, new TestHttpClientService())
         { ConfirmAccountActionAsync = confirm.AskAsync };
         var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
@@ -291,7 +291,7 @@ public sealed class MagixPluginDiscoveryTests
         var confirm = new TestDialogs();
         var catalog = new TestCatalog();
         var session = new MagixAccountSession(new TestIconResolver(), new TestNetworkAvailability(true),
-            storage, protection, catalog)
+            storage, protection, catalog, new TestHttpClientService())
         { ConfirmAccountActionAsync = confirm.AskAsync };
         var folder = new CatalogItem("magix-folder", "MAGIX", CatalogItemKind.Folder)
         {
@@ -335,7 +335,7 @@ public sealed class MagixPluginDiscoveryTests
 
     private static MagixAccountSession CreateSession(TestIconResolver resolver, bool online) =>
         new(resolver, new TestNetworkAvailability(online), new MagixSnapshotStoreTests.TestStorage(),
-            new MagixSnapshotStoreTests.TestProperties(), new TestCatalog());
+            new MagixSnapshotStoreTests.TestProperties(), new TestCatalog(), new TestHttpClientService());
 
 
     private sealed class TestCatalog : ICatalogCollection, ICatalog, ICatalogItemsCollection
